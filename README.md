@@ -59,11 +59,12 @@ pagina sola che si riempie da `PROJECTS` di `js/data.js`. Lo schema viene da
 (Radio Canada Big per i titoli, Datatype per le scritte piccole, nero, crema e
 giallo):
 
-1. **Cornice.** Il lavoro a tutto schermo, senza staffe né linee guida
-   attorno (tolte il 24/11/2026). Nelle fasce laterali, in verticale, "Tutti i progetti" e il numero del lavoro. Sotto, una
-   timeline a tacche con la testina gialla e il timecode, poi titolo e cliente
-   grandi. In attesa dei video nella cornice girano i fermi immagine; al clic
-   il video di Vimeo gira integrato nella cornice, con audio e pausa nella barra.
+1. **Cornice.** Il video, con la forma del video stesso (16:9, 2,40:1 o 4:3)
+   e quindi intero, senza tagli, senza staffe né linee guida attorno (tolte
+   il 24/11/2026). Nelle fasce laterali, in verticale, "Tutti i progetti" e
+   il numero del lavoro. Sotto, la barra dei comandi (vedi "Vimeo"), poi
+   titolo e cliente grandi. Finché il player non è pronto nella cornice
+   girano i fermi immagine e la timeline segue il loro giro.
 2. **Crediti** in colonne, tipo di lavoro e link al post.
 3. **Galleria** di sole foto: una larga, due affiancate, una larga. Le
    scritte tra le foto (etichette, fasce di testo che scorrevano, parole
@@ -181,7 +182,8 @@ js/cal.js         calendario Cal.com della sezione call (CAL_LINK, colori)
 js/intro.js       intro della moneta che cade e torna nel logo
 js/mosaic.js      il mosaico su canvas e i fermi immagine dello showreel
 js/data.js        progetti e blocchi dei servizi: si cambia il contenuto solo qui
-js/vimeo.js       ID dei video e player Vimeo, con ripiego
+js/vimeo.js       ID e proporzioni dei video, player Vimeo con ripiego
+js/controls.js    barra dei comandi dei video (showreel e pagina del progetto)
 img/              copertine dei post Instagram di @mka.collective
 logo/             loghi SVG estratti da branding.pdf
 ```
@@ -194,24 +196,54 @@ sono su Vimeo (Estate Italiana, Presto Fashion Film, Spiritual Land, Nuyorika,
 Satori Sound, backstage di Presto): i progetti di prova presi da Instagram
 sono stati tolti. Tutti gli ID stanno in `js/vimeo.js`.
 
-Il player è **integrato nella pagina** (richiesta di Niccolò): parte da solo,
-muto (i browser non fanno partire l'audio senza un gesto) e in loop, senza
-l'interfaccia di Vimeo (`controls: false`, possibile con il Pro). I comandi
-sono del sito e passano dalla Player API:
+Il player è **integrato nella pagina** (richiesta di Niccolò), senza
+l'interfaccia di Vimeo (`controls: false`): i comandi sono del sito
+(`js/controls.js`) e passano dalla Player API. Il video ha due stati:
+l'anteprima, che parte da sola, muta (i browser non fanno partire l'audio
+senza un gesto) e in loop, e la visione, che riparte dall'inizio con l'audio
+e senza loop.
 
-- **showreel** (per ora il backstage di Presto, in attesa del reel vero):
-  gira nella tessera centrale dell'apertura, sotto la scritta ci sono "Audio"
-  e "Pausa". Suona solo a cornice aperta: risalendo al logo o scendendo ai
-  progetti va in pausa e riparte tornando;
-- **pagina del progetto**: il video gira nella cornice sopra i fermi
-  immagine. Nella barra sotto ci sono "Audio" e "Pausa", il clic sulla
-  cornice mette in pausa o fa ripartire, la timeline a tacche porta il video
-  al punto cliccato. Timecode e durata sono quelli del video.
+La **barra dei comandi** (30/11/2026, richiesta di Niccolò: "il cliente deve
+poter guardare il video perfettamente da dentro il sito") ha play/pausa, la
+timeline a tacche con la testina gialla, tempo trascorso e durata, audio con
+il cursore del volume e schermo intero. La timeline si clicca o si trascina,
+le tacche più chiare sono la parte già caricata e sopra compare il tempo
+sotto il puntatore. Il cursore del volume c'è solo con il mouse: sul
+telefono vale il volume del dispositivo.
+Tasti: spazio o K play/pausa, frecce ±5 secondi, M audio, F schermo intero.
+A schermo intero la barra sta sopra il video e sparisce dopo 2,6 secondi di
+mouse fermo. Sull'iPhone, dove lo schermo intero degli elementi non esiste,
+si usa quello nativo del video.
 
-L'iframe copre il riquadro come un `object-fit: cover` (`cover()` in
-`js/vimeo.js`, ricalcolato con un `ResizeObserver`), perché i video hanno
-formati diversi: 16:9, 2,4:1 e 4:3. Il codice aspetta il player per 6
-secondi: se non si avvia, restano i fermi immagine e i bottoni non compaiono.
+- **showreel** (per ora il backstage di Presto, in attesa del reel vero): di
+  sfondo gira muto nella tessera centrale dell'apertura e riempie lo schermo
+  tagliando i bordi. "Guarda lo showreel" lo fa ripartire dall'inizio con
+  l'audio, intero, su fondo nero, con la barra dei comandi e "Chiudi". Esc,
+  "Chiudi" o scorrere via (quando lo showreel è uscito per metà) tornano
+  allo sfondo muto. Lo sfondo gira solo a cornice aperta: risalendo al logo
+  o scendendo ai progetti va in pausa e riparte tornando;
+- **pagina del progetto**: la cornice ha la forma del video (`ar` in
+  `js/vimeo.js`, letta dall'oEmbed di Vimeo), così il video la riempie senza
+  tagli. Parte in anteprima; il primo clic sulla cornice lo fa ripartire
+  dall'inizio con l'audio, poi il clic è play/pausa e il doppio clic lo
+  schermo intero (cornice e barra insieme). I tasti valgono finché la
+  cornice si vede per almeno metà.
+
+L'iframe si dimensiona nel riquadro con `sizeFrame()` di `js/vimeo.js`,
+ricalcolato con un `ResizeObserver`: "cover" taglia i bordi (lo showreel di
+sfondo), "contain" mostra il video intero. Il codice aspetta il player per 6
+secondi: se non si avvia restano i fermi immagine e la barra mostra solo il
+loro giro.
+
+Verificato il 30/11/2026 in Chrome con un video pubblico di Vimeo al posto
+dei nostri: showreel e pagina del progetto, visione con l'audio, Esc,
+scorrere via, timeline cliccata e trascinata, tasti, schermo intero. Da
+provare l'audio su un telefono vero (soprattutto sull'iPhone). Su un Pixel 7
+showreel e pagina del progetto girano e la barra si vede intera. Attenzione
+nelle prove: i nostri video rispondono 401 al Chromium headless e da
+`localhost`, mentre nel Chrome vero sul sito online si caricano. In locale si
+vedono solo i fermi immagine: per provare i comandi serve un video pubblico
+qualsiasi al posto degli ID in `js/vimeo.js`, in una copia.
 
 I crediti dei progetti vengono dalle descrizioni dei video su Vimeo, con i
 ruoli tradotti. Due nomi lì sono incompleti ("Melissa ___", "Giulia ___") e

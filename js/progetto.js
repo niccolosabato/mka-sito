@@ -4,7 +4,8 @@
 // PROJECTS di js/data.js. Niente staffe né linee guida attorno al player e
 // niente scritte tra le foto (richiesta di Niccolò, 24/11/2026).
 import { PROJECTS } from "./data.js";
-import { VIMEO, mountInline, bindAudio } from "./vimeo.js";
+import { VIMEO, mountInline } from "./vimeo.js";
+import { createControls } from "./controls.js";
 import { OPEN_KEY, BRACKETS, bindOpen } from "./apri.js";
 
 window.mkaProgetto = true; // ferma il ripiego dell'<head>
@@ -38,7 +39,8 @@ function build(p) {
   const pos = p.pos || "50% 50%";
   const pic = (name, cls = "", lazy = true) => `<img class="${cls}" src="${img(name)}" alt="" ${lazy ? 'loading="lazy"' : ""} style="object-position:${pos}">`;
 
-  const vimeoId = VIMEO.projects[p.slug];
+  const video = VIMEO.projects[p.slug];
+  // la cornice ha la forma del video (--ar), così si vede intero, senza tagli
   const credits = p.credits || [
     ["Cliente", p.client],
     ["Tipo", p.tag],
@@ -48,25 +50,17 @@ function build(p) {
   const next = PROJECTS[(k + 1) % PROJECTS.length];
 
   main.innerHTML = `
-  <section class="pj-hero" aria-label="${p.title}">
-    <div class="pj-frame" id="frame" aria-label="Video di ${p.title}">
-      <div class="pj-stills">${p.imgs.map((n, i) => pic(n, i ? "" : "on", false)).join("")}</div>
-      ${vimeoId ? '<div class="pj-video" id="pjVideo" aria-hidden="true"></div>' : ""}
+  <section class="pj-hero" aria-label="${p.title}" style="--ar:${(video?.ar || 16 / 9).toFixed(4)}">
+    <div class="pj-player" id="player">
+      <div class="pj-frame" id="frame" aria-label="Video di ${p.title}">
+        <div class="pj-stills">${p.imgs.map((n, i) => pic(n, i ? "" : "on", false)).join("")}</div>
+        ${video ? '<div class="pj-video" id="pjVideo" aria-hidden="true"></div>' : ""}
+      </div>
+      <div class="pj-bar pj-ui" id="bar"></div>
     </div>
     <a class="pj-side pj-side-l pj-ui" href="progetti.html"><span aria-hidden="true">&#8592;</span> Tutti i progetti</a>
     <span class="pj-side pj-side-r pj-ui">N. ${two(k + 1)} / ${two(PROJECTS.length)}</span>
 
-    <div class="pj-bar pj-ui">
-      <div class="pj-track" aria-hidden="true"><i class="pj-head" id="head"></i></div>
-      <div class="pj-bar-meta">
-        <span id="still">Fermo 1 / ${p.imgs.length}</span>
-        <span class="vctl">
-          <button class="pj-btn" type="button" id="pjAudio" aria-pressed="false" hidden>Audio no</button>
-          <button class="pj-btn" type="button" id="pjPause" hidden>Pausa</button>
-        </span>
-        <span class="tc" id="tc">00:00:00:00</span>
-      </div>
-    </div>
     <div class="pj-names pj-ui">
       <h1 class="pj-title">${p.title}</h1>
       <p class="pj-client">${p.client}</p>
@@ -110,14 +104,15 @@ function build(p) {
   let cur = Math.max(0, stills.findIndex((s) => from?.src && s.src.endsWith(from.src)));
   stills.forEach((s, j) => s.classList.toggle("on", j === cur));
   enter(stills[cur], from);
-  const show = slideshow(stills, cur);
+  const vc = controls();
+  const show = slideshow(stills, cur, vc);
   // il video integrato parte da solo, muto, sopra i fermi immagine, che
-  // restano solo finché il player non è pronto
-  if (vimeoId) {
-    mountInline($("#pjVideo"), vimeoId).then((player) => {
+  // restano solo finché il player non è pronto. Intero nella cornice ("contain")
+  if (video) {
+    mountInline($("#pjVideo"), video, { fit: "contain" }).then((player) => {
       if (!player) return;
-      show.follow(player);
-      controls(player);
+      show.stop();
+      vc.attach(player);
     });
   }
   reveals();
@@ -157,94 +152,54 @@ async function enter(still, from) {
 }
 
 /* ═══ fermi immagine nella cornice, finché non parte il video ═══ */
-// Ritorna { follow(player) }: da lì timeline, timecode e didascalia seguono il video.
-function slideshow(stills, start) {
-  const head = $("#head"), label = $("#still"), tc = $("#tc");
+// La timeline della barra segue il giro dei fermi immagine. stop() quando c'è il video.
+function slideshow(stills, start, vc) {
   const n = stills.length;
   const t0 = performance.now() - start * STILL_MS;
-  let shown = start;
-  let video = null; // { t, d } aggiornati da timeupdate del player
-  const stamp = (sec) => {
-    // timecode a 25 fotogrammi, come nello showreel della home
-    const fr = Math.floor(sec * 25);
-    tc.textContent = `${two(Math.floor(fr / 90000) % 24)}:${two(Math.floor(fr / 1500) % 60)}:${two(Math.floor(fr / 25) % 60)}:${two(fr % 25)}`;
-  };
+  let shown = start, on = true;
   const tick = (now) => {
-    if (video) {
-      head.style.setProperty("--p", (video.d ? video.t / video.d : 0).toFixed(4));
-      stamp(video.t);
-      return requestAnimationFrame(tick);
-    }
+    if (!on) return;
     const t = now - t0;
     const total = n * STILL_MS;
-    head.style.setProperty("--p", ((t % total) / total).toFixed(4));
     const i = Math.floor(t / STILL_MS) % n;
     if (i !== shown && !reduced) {
       shown = i;
       stills.forEach((s, j) => s.classList.toggle("on", j === i));
-      label.textContent = `Fermo ${i + 1} / ${n}`;
     }
-    stamp(t / 1000);
+    vc.idle((t % total) / total, `Fermo ${shown + 1} / ${n}`);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  return {
-    follow(player) {
-      video = { t: 0, d: 0 };
-      player.getDuration().then((d) => {
-        video.d = d;
-        label.textContent = `Durata ${two(Math.floor(d / 60))}:${two(Math.round(d % 60))}`;
-      }).catch(() => {});
-      // timeupdate arriva circa 4 volte al secondo: in mezzo si va avanti a
-      // mano, ma solo mentre il video scorre davvero
-      let last = performance.now(), playing = true;
-      player.on("timeupdate", (e) => { video.t = e.seconds; video.d = e.duration || video.d; last = performance.now(); });
-      player.on("pause", () => { playing = false; });
-      player.on("play", () => { playing = true; });
-      player.on("seeked", (e) => { video.t = e.seconds; });
-      const run = (now) => {
-        if (video.d && playing) video.t = Math.min(video.d, video.t + (now - last) / 1000);
-        last = now;
-        requestAnimationFrame(run);
-      };
-      requestAnimationFrame(run);
-    },
-  };
+  return { stop() { on = false; } };
 }
 
-/* ═══ comandi del video: audio, pausa (anche col clic sulla cornice), timeline per spostarsi ═══ */
-function controls(player) {
-  const frame = $("#frame"), pause = $("#pjPause"), track = $(".pj-track");
-  bindAudio($("#pjAudio"), player);
-  let paused = false;
-  const toggle = () => {
-    paused = !paused;
-    (paused ? player.pause() : player.play()).catch(() => {});
-    pause.textContent = paused ? "Play" : "Pausa";
-    cur.innerHTML = paused ? "Play" : "Pausa";
-  };
-  pause.hidden = false;
-  pause.addEventListener("click", toggle);
-  frame.addEventListener("click", toggle);
-  frame.style.cursor = "pointer";
-
-  // la timeline a tacche diventa cliccabile: porta il video a quel punto
-  track.removeAttribute("aria-hidden");
-  track.style.cursor = "pointer";
-  track.addEventListener("click", async (e) => {
-    const r = track.getBoundingClientRect();
-    const d = await player.getDuration().catch(() => 0);
-    if (d) player.setCurrentTime(clamp01((e.clientX - r.left) / r.width) * d).catch(() => {});
+/* ═══ comandi del video (js/controls.js) ═══ */
+// Clic sulla cornice: la prima volta il video riparte dall'inizio con l'audio,
+// poi play/pausa. Doppio clic: schermo intero (cornice e barra insieme).
+// I tasti valgono finché la cornice si vede per almeno metà.
+function controls() {
+  const frame = $("#frame"), playerBox = $("#player"), cur = $("#cur");
+  let inView = true;
+  new IntersectionObserver(([e]) => { inView = e.intersectionRatio >= 0.5; }, { threshold: [0, 0.5, 1] }).observe(frame);
+  const vc = createControls($("#bar"), {
+    fsTarget: playerBox,
+    hit: frame,
+    autoHide: () => document.fullscreenElement === playerBox || document.webkitFullscreenElement === playerBox,
+    shortcuts: () => inView || !!(document.fullscreenElement || document.webkitFullscreenElement),
+    onChange: ({ playing, watching }) => {
+      // etichetta che segue il mouse sopra la cornice
+      cur.textContent = !watching ? "Guarda con audio" : playing ? "Pausa" : "Play";
+      frame.classList.add("is-live");
+    },
   });
 
-  // etichetta "Pausa / Play" che segue il mouse sopra la cornice. Come nella
-  // home si controlla cosa c'è sotto il puntatore anche allo scroll.
-  const cur = $("#cur");
-  cur.innerHTML = "Pausa";
+  // etichetta "Guarda / Pausa / Play" che segue il mouse sopra la cornice,
+  // solo quando il video c'è. Come nella home si controlla cosa c'è sotto il
+  // puntatore anche allo scroll.
   let mx = -1, my = -1, raf = 0;
   const check = () => {
     raf = 0;
-    const on = mx >= 0 && !!document.elementFromPoint(mx, my)?.closest("#frame");
+    const on = mx >= 0 && frame.classList.contains("is-live") && !!document.elementFromPoint(mx, my)?.closest("#frame");
     cur.classList.toggle("on", on);
     cur.style.left = `${mx}px`; cur.style.top = `${my}px`;
   };
@@ -255,8 +210,8 @@ function controls(player) {
   }, { passive: true });
   addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(check); }, { passive: true });
   root.addEventListener("pointerleave", () => { mx = my = -1; check(); });
+  return vc;
 }
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 function reveals() {
   const io = new IntersectionObserver((entries) => {

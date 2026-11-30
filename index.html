@@ -50,7 +50,7 @@
 
     <canvas class="mosaic" id="mosaic" aria-hidden="true"></canvas>
     <noscript><img class="mosaic-nojs" src="img/estate-italiana-shoot.jpg" alt=""></noscript>
-    <!-- quando Vimeo sarà incorporabile, il player dello showreel va qui sopra la tessera centrale -->
+    <!-- player Vimeo dello showreel, allineato da js/main.js alla tessera centrale -->
     <div class="reel-player" id="reelPlayer" aria-hidden="true"></div>
 
     <div class="hero-shade" aria-hidden="true"></div>
@@ -77,14 +77,17 @@
     </div>
     <div class="band band-b" aria-hidden="true"></div>
 
+    <!-- area del video in modalità "Guarda": clic = play/pausa, doppio clic = schermo intero -->
+    <div class="reel-hit" id="reelHit" aria-hidden="true"></div>
+
     <div class="reel-ui" id="reelUi">
       <p class="reel-note" id="reelNote">Showreel 2026</p>
-      <!-- comandi del video integrato: compaiono quando il player è pronto (js/main.js) -->
-      <div class="vctl">
-        <button class="btn btn-cream" type="button" id="reelAudio" aria-pressed="false" hidden>Audio no</button>
-        <button class="btn btn-line" type="button" id="reelPause" hidden>Pausa</button>
-      </div>
+      <!-- compare quando il player è pronto (js/main.js): riparte dall'inizio, con l'audio, intero -->
+      <button class="btn btn-cream" type="button" id="reelWatch" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg>Guarda lo showreel</button>
     </div>
+
+    <!-- barra dei comandi della modalità "Guarda" (js/controls.js) -->
+    <div class="reel-vc" id="reelVc"></div>
 
   </div>
 </section>

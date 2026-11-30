@@ -1,7 +1,9 @@
 /* Pagina del singolo progetto, sul modello di donprod.uk/projects.
    Si carica dopo style.css e ne riusa token, testata, pillola, grana e piede.
-   Misure della cornice: --side è il margine ai lati, --ftop la distanza dall'alto, --fh l'altezza, calcolata
-   perché timeline, titolo e cliente stiano nel primo schermo. */
+   Misure della cornice: --side è il margine ai lati, --ftop la distanza dall'alto, --fh l'altezza massima,
+   calcolata perché barra dei comandi, titolo e cliente stiano nel primo schermo. La cornice ha la
+   forma del video (--ar, scritto da js/progetto.js da VIMEO in js/vimeo.js): larga quanto può
+   senza superare --fh, così il video si vede intero, senza tagli. */
 
 :root {
   --side: clamp(16px, 4vw, 72px);
@@ -14,8 +16,13 @@ main { position: relative; z-index: 1; }
 
 /* ═══ cornice ═══ */
 .pj-hero { position: relative; padding-top: var(--ftop); }
-.pj-frame { position: relative; margin: 0 var(--side); height: var(--fh); cursor: pointer; }
-.pj-frame:focus-visible { outline-offset: 10px; }
+/* cornice + barra: è anche l'elemento che va a schermo intero */
+.pj-player {
+  position: relative; margin: 0 auto;
+  width: min(calc(100% - 2 * var(--side)), calc(var(--fh) * var(--ar, 1.7778)));
+}
+.pj-frame { position: relative; width: 100%; aspect-ratio: var(--ar, 1.7778); }
+.pj-frame.is-live { cursor: pointer; }
 .pj-stills { position: absolute; inset: 0; overflow: hidden; background: #0a0a0a; }
 .pj-stills img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
@@ -25,12 +32,13 @@ main { position: relative; z-index: 1; }
 .pj-stills img.on { opacity: 1; transform: scale(1); }
 /* video di Vimeo muto in loop sopra i fermi immagine (js/vimeo.js lo
    dimensiona come object-fit: cover). Il clic resta alla cornice */
-.pj-video { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1s ease; }
+.pj-video { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1s ease; background: #000; }
 .pj-video.ready { opacity: 1; }
 
 /* scritte verticali nelle fasce laterali, come "fullscreen" e "sound" di donprod */
 .pj-side {
-  position: absolute; top: calc(var(--ftop) + var(--fh) / 2);
+  /* a metà altezza della cornice, che è alta --fh o meno se il video è molto largo */
+  position: absolute; top: calc(var(--ftop) + min(var(--fh), (100vw - 2 * var(--side)) / var(--ar, 1.7778)) / 2);
   writing-mode: vertical-rl; white-space: nowrap;
   font-family: var(--f-mono); font-stretch: 80%; font-size: var(--fs-mono); letter-spacing: .06em; text-transform: uppercase;
   text-decoration: none;
@@ -39,35 +47,21 @@ main { position: relative; z-index: 1; }
 .pj-side-r { left: calc(100% - var(--side) / 2); transform: translate(-50%, -50%); }
 @media (hover: hover) { a.pj-side:hover { color: var(--yellow); } }
 
-/* timeline a tacche con la testina rossa */
-.pj-bar { margin: 16px calc(var(--side) + var(--in)) 0; }
-.pj-track {
-  position: relative; height: 14px;
-  background: repeating-linear-gradient(90deg, rgba(241,237,228,.38) 0 1px, transparent 1px 7px);
-  transition: clip-path 1.2s var(--ease) .1s;
-  clip-path: inset(0 0 0 0);
-}
-.pj-head {
-  position: absolute; top: -3px; bottom: -3px; left: calc(var(--p, 0) * 100%); width: 3px;
-  background: var(--yellow);
-}
-.pj-bar-meta {
-  display: flex; justify-content: space-between; gap: 16px; margin-top: 10px;
-  font-family: var(--f-mono); font-stretch: 80%; font-size: var(--fs-mono); letter-spacing: .04em; text-transform: uppercase;
-}
-.pj-bar-meta a { text-decoration: none; border-bottom: 1px solid rgba(241,237,228,.4); }
-/* audio e pausa del video integrato, nello stile delle scritte della barra */
-.pj-btn {
-  padding: 0; background: none; border: 0; cursor: pointer;
-  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
-  border-bottom: 1px solid rgba(241,237,228,.4);
-}
-.pj-btn[aria-pressed="true"] { color: var(--yellow); border-color: var(--yellow); }
-@media (hover: hover) { .pj-btn:hover { border-color: var(--cream); } }
-.pj-bar-meta .vctl { gap: 20px; }
-/* la timeline è alta 14px: l'area per il clic si allarga sopra e sotto */
-.pj-track::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
-@media (hover: hover) { .pj-bar-meta a:hover { border-color: var(--cream); } }
+/* barra dei comandi (js/controls.js, stili in style.css), larga come la cornice */
+.pj-bar { margin-top: 12px; }
+
+/* schermo intero: la cornice prende tutto, la barra le sta sopra in basso e
+   sparisce a mouse fermo (js/controls.js). Regole doppie perché un selettore
+   sconosciuto (:-webkit-full-screen) annullerebbe tutta la regola */
+.pj-player:fullscreen { width: 100%; height: 100%; background: #000; }
+.pj-player:-webkit-full-screen { width: 100%; height: 100%; background: #000; }
+.pj-player:fullscreen .pj-frame { height: 100%; aspect-ratio: auto; }
+.pj-player:-webkit-full-screen .pj-frame { height: 100%; aspect-ratio: auto; }
+.pj-player:fullscreen .pj-stills { display: none; }
+.pj-player:-webkit-full-screen .pj-stills { display: none; }
+.pj-player:fullscreen .pj-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 60px max(24px, 3vw) 18px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+.pj-player:-webkit-full-screen .pj-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 60px max(24px, 3vw) 18px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+.pj-player.vc-idle, .pj-player.vc-idle .pj-frame { cursor: none; }
 
 .pj-names {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 48px;
@@ -90,7 +84,7 @@ main { position: relative; z-index: 1; }
 .pj-side { --d: .3s; }
 .pj-enter .pj-frame { visibility: hidden; }
 .pj-enter .pj-ui { opacity: 0; translate: 0 18px; }
-.pj-enter .pj-track { clip-path: inset(0 100% 0 0); }
+.pj-enter .vc-track { clip-path: inset(-44px 100% -44px -12px); }
 /* anche il footer: finché js/progetto.js non riempie <main> la pagina è vuota e
    il logo grande del footer starebbe in cima, visibile per un attimo */
 .pj-enter main > section:not(.pj-hero), .pj-enter .foot { opacity: 0; }
@@ -157,7 +151,6 @@ main > section, body > .foot { transition: opacity .8s var(--ease) .2s; }
   .pj-side { display: none; }
   .pj-names { flex-direction: column; align-items: flex-start; gap: 6px; }
   .pj-client { text-align: left; margin-left: 0; }
-  .pj-bar-meta #tc { display: none; }
   .pj-info { grid-template-columns: 1fr; gap: 20px; }
   .pj-credits div { grid-template-columns: 120px 1fr; }
   .pj-facts { text-align: left; }

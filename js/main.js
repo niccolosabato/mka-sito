@@ -1,7 +1,8 @@
 // MKA, prototipo. Un solo giro di requestAnimationFrame legge lo scroll nativo
 // e muove l'apertura: niente scroll-jacking, tutto reversibile.
 import { PROJECTS, SERVICES } from "./data.js";
-import { VIMEO, mountInline, bindAudio } from "./vimeo.js";
+import { VIMEO, mountInline, setFit } from "./vimeo.js";
+import { createControls } from "./controls.js";
 import { createMosaic, PH } from "./mosaic.js";
 import { playIntro } from "./intro.js";
 import { initCal } from "./cal.js";
@@ -138,7 +139,7 @@ function update(now = performance.now()) {
   // (prima che la roulette si fermi resta nascosto)
   const rr = mosaic.reel;
   reelPlayer.style.transform = "translate(-50%, -50%)";
-  reelPlayer.style.clipPath = v < PH.ROLL ? "inset(50%)"
+  reelPlayer.style.clipPath = watchMode ? "none" : v < PH.ROLL ? "inset(50%)"
     : `inset(${rr.y}px ${rr.W - rr.x - rr.w}px ${rr.H - rr.y - rr.h}px ${rr.x}px round ${rr.r}px)`;
 
   // logo e invito spariscono appena la roulette parte
@@ -220,30 +221,63 @@ addEventListener("scroll", () => { if (!heroVisible) update(performance.now()); 
 addEventListener("resize", () => moveInd(active));
 requestAnimationFrame(loop);
 
-// showreel integrato: parte da solo, muto, nella tessera centrale; audio e
-// pausa dai bottoni sotto la scritta. Fuori dall'apertura si ferma e
-// rientrando riparte, a meno che non l'abbia messo in pausa chi guarda.
-let reel = null, reelPaused = false;
+// Showreel integrato. Di sfondo parte da solo, muto, in loop e taglia i bordi
+// per riempire lo schermo. "Guarda lo showreel" lo fa ripartire dall'inizio con
+// l'audio, intero ("contain"), con la barra dei comandi di js/controls.js;
+// "Chiudi", Esc o uscire dall'apertura tornano allo sfondo muto.
+// Fuori dall'apertura si ferma e rientrando riparte, a meno che non l'abbia
+// messo in pausa chi guarda.
+let reel = null, watchMode = false;
+const watchBtn = $("#reelWatch");
+const isFs = () => (document.fullscreenElement || document.webkitFullscreenElement) === stage;
+stage.style.setProperty("--ar", VIMEO.showreel.ar.toFixed(4));
+const vc = createControls($("#reelVc"), {
+  fsTarget: stage,
+  hit: $("#reelHit"),
+  autoHide: () => watchMode,
+  shortcuts: () => watchMode,
+  onClose: () => exitWatch(),
+});
+function enterWatch() {
+  if (!reel || watchMode) return;
+  watchMode = true;
+  stage.classList.add("is-watch");
+  setFit(reelPlayer, "contain");
+  vc.watch();
+  vc.wake();
+}
+function exitWatch() {
+  if (!watchMode) return;
+  watchMode = false;
+  stage.classList.remove("is-watch");
+  if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  setFit(reelPlayer, "cover");
+  vc.preview();
+  if (vc.userPaused) vc.play();
+  syncReel();
+}
+watchBtn.addEventListener("click", enterWatch);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && watchMode && !isFs()) exitWatch(); });
+
 mountInline(reelPlayer, VIMEO.showreel).then((player) => {
   if (!player) return;
   reel = player;
   // l'autoplay di Vimeo può ripartire dopo una pausa chiesta troppo presto
   player.on("play", () => { if (!reelWanted()) player.pause().catch(() => {}); });
-  bindAudio($("#reelAudio"), player);
-  const pause = $("#reelPause");
-  pause.hidden = false;
-  pause.addEventListener("click", () => {
-    reelPaused = !reelPaused;
-    pause.textContent = reelPaused ? "Play" : "Pausa";
-    syncReel();
-  });
+  vc.attach(player);
+  watchBtn.hidden = false;
   syncReel();
 });
-// gira solo a cornice aperta e finché l'apertura si vede: risalendo al logo o
-// scendendo ai progetti si ferma (con l'audio acceso suonerebbe dietro)
+// gira solo a cornice aperta e finché l'apertura si vede (o a schermo intero):
+// risalendo al logo o scendendo ai progetti si ferma, e la visione con l'audio finisce
 let reelOn = null;
-const reelWanted = () => !reelPaused && heroVisible && v >= PH.ROLL;
+const reelShown = () => isFs() || (heroVisible && v >= PH.ROLL);
+const reelWanted = () => !vc.userPaused && reelShown();
+// la visione finisce anche quando lo showreel è uscito per metà dallo schermo:
+// heroVisible resta vero finché se ne vede un pixel, e l'audio suonerebbe sopra i progetti
+const reelGone = () => hero.getBoundingClientRect().bottom < innerHeight * 0.5;
 function syncReel() {
+  if (watchMode && !isFs() && (!heroVisible || v < UI_P || reelGone())) exitWatch();
   const want = reelWanted();
   if (!reel || want === reelOn) return;
   reelOn = want;

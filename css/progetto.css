@@ -109,6 +109,17 @@ main > section, body > .foot { transition: opacity .8s var(--ease) .2s; }
 .pj-facts p { margin: 0; }
 .pj-facts a { text-decoration: none; border-bottom: 1px solid rgba(241,237,228,.4); }
 @media (hover: hover) { .pj-facts a:hover { border-color: var(--cream); } }
+/* crediti battuti a macchina (js/typing.js): il resto del testo occupa già
+   il suo posto ma non si vede, il cursore a blocco non sposta niente */
+.tw-off { visibility: hidden; }
+.tw-cur { position: relative; }
+.tw-cur::after {
+  content: ""; position: absolute; left: 100%; top: .08em; bottom: .08em; width: .55em;
+  margin-left: .08em; background: currentColor;
+}
+.tw-end .tw-cur::after { animation: tw-blink .9s steps(1) infinite; }
+@keyframes tw-blink { 50% { visibility: hidden; } }
+.pj-info.is-typing .pj-facts a { border-color: transparent; }
 
 /* ═══ galleria ═══ */
 .pj-gallery { padding: clamp(120px, 18vh, 220px) calc(var(--side) + var(--in)) 0; }

@@ -640,5 +640,9 @@ button { font: inherit; color: inherit; }
   100% { scale: 1 1; }
 }
 .pj-video:not(.ready) ~ .loader, body.nav-on .reel-player:not(.ready) ~ .reel-loader { opacity: 1; }
+/* e di nuovo mentre carica dopo un salto nella timeline o un blocco
+   (.vc-loading, js/controls.js): entra veloce, così si capisce che il clic
+   è arrivato */
+.pj-player.vc-loading .loader, body.nav-on .hero-stage.vc-loading .reel-loader { opacity: 1; transition-duration: .2s; }
 @media (prefers-reduced-motion: reduce) { .loader img { animation: none; } }
 @media (max-width: 860px) { .loader { width: 44px; height: 44px; margin: -22px 0 0 -22px; } }

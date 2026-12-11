@@ -9,6 +9,7 @@ import { createControls } from "./controls.js";
 import { OPEN_KEY, BRACKETS, bindOpen } from "./apri.js";
 import { initPill } from "./pill.js";
 import { initReveal } from "./reveal.js";
+import { initTyping } from "./typing.js";
 
 window.mkaProgetto = true; // ferma il ripiego dell'<head>
 
@@ -120,6 +121,7 @@ function build(p) {
     });
   }
   initReveal();
+  initTyping($(".pj-info")); // crediti battuti a macchina quando entrano nello schermo
   pillOnScroll();
   bindOpen($(".pj-pn"), "a.pn", (a) => {
     const im = $(".pn-media img", a);

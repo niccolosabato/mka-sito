@@ -68,7 +68,7 @@ export function createControls(box, opts = {}) {
   let player = null;
   let d = 0, t = 0;                 // durata e tempo mostrato
   let tu = 0, tuAt = 0;              // tempo dell'ultimo timeupdate e quando è arrivato
-  let playing = false, buffering = false, muted = true, vol = 1;
+  let playing = false, buffering = false, seeking = false, muted = true, vol = 1;
   let watching = false, userPaused = false;
   let drag = null;                   // frazione mentre si trascina la testina
   let shownSec = -1;
@@ -110,6 +110,36 @@ export function createControls(box, opts = {}) {
     requestAnimationFrame(tick);
   })(performance.now());
 
+  // moneta che gira sopra il video mentre carica (salto nella timeline o
+  // video che si ferma a caricare): classe .vc-loading su fsTarget, che
+  // contiene la .loader (css/style.css). Compare dopo 150 ms, così i salti
+  // dentro la parte già caricata non la fanno lampeggiare; una volta
+  // comparsa resta almeno 700 ms (mezzo giro di moneta abbondante), se no
+  // con una connessione veloce era solo un guizzo. Se "seeked" non arriva,
+  // dopo 8 s si toglie comunque.
+  let loadT = 0, hideT2 = 0, seekT = 0, shownAt = 0;
+  function paintLoad() {
+    const on = buffering || seeking;
+    if (on) {
+      clearTimeout(hideT2); hideT2 = 0;
+      if (shownAt || loadT) return;
+      loadT = setTimeout(() => {
+        loadT = 0;
+        if (!(buffering || seeking)) return;
+        shownAt = performance.now();
+        fsTarget.classList.add("vc-loading");
+      }, 150);
+    } else {
+      clearTimeout(loadT); loadT = 0;
+      if (!shownAt || hideT2) return;
+      hideT2 = setTimeout(() => {
+        hideT2 = 0; shownAt = 0;
+        fsTarget.classList.remove("vc-loading");
+      }, Math.max(0, 700 - (performance.now() - shownAt)));
+    }
+  }
+  function seekDone() { seeking = false; clearTimeout(seekT); paintLoad(); }
+
   /* ─── prima del player: i fermi immagine fanno avanzare la timeline ─── */
   function idle(p, label) {
     if (player) return;
@@ -132,6 +162,9 @@ export function createControls(box, opts = {}) {
     t = tu = clamp(sec, 0, Math.max(0, d - 0.1));
     tuAt = 0; // fermo finché il player non conferma con un timeupdate
     render();
+    if (!player) return;
+    seeking = true; paintLoad();
+    clearTimeout(seekT); seekT = setTimeout(seekDone, 8000);
     call(() => player.setCurrentTime(t));
   }
   async function setMuted(m) {
@@ -310,13 +343,13 @@ export function createControls(box, opts = {}) {
       tuAt = performance.now();
     });
     p.on("progress", (e) => track.style.setProperty("--b", clamp(e.percent || 0).toFixed(4)));
-    p.on("seeked", (e) => { if (drag === null) { t = tu = e.seconds; tuAt = performance.now(); } });
+    p.on("seeked", (e) => { seekDone(); if (drag === null) { t = tu = e.seconds; tuAt = performance.now(); } });
     p.on("play", () => { playing = true; paintPlay(); wake(); changed(); });
-    p.on("playing", () => { playing = true; buffering = false; tuAt = performance.now(); box.classList.remove("vc-buffering"); paintPlay(); });
+    p.on("playing", () => { playing = true; buffering = false; tuAt = performance.now(); box.classList.remove("vc-buffering"); paintLoad(); paintPlay(); });
     p.on("pause", () => { playing = false; tuAt = 0; paintPlay(); wake(); changed(); });
     p.on("ended", () => { playing = false; t = d; paintPlay(); wake(); changed(); });
-    p.on("bufferstart", () => { buffering = true; tuAt = 0; box.classList.add("vc-buffering"); });
-    p.on("bufferend", () => { buffering = false; box.classList.remove("vc-buffering"); });
+    p.on("bufferstart", () => { buffering = true; tuAt = 0; box.classList.add("vc-buffering"); paintLoad(); });
+    p.on("bufferend", () => { buffering = false; box.classList.remove("vc-buffering"); paintLoad(); });
     shownSec = -1;
     paintPlay(); paintMute(); render(); changed();
   }

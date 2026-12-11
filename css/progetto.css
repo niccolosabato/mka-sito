@@ -8,8 +8,13 @@
 :root {
   --side: clamp(16px, 4vw, 72px);
   --in: clamp(0px, 2.8vw, 52px);
-  --ftop: 72px;
-  --fh: max(300px, calc(100svh - var(--ftop) - 196px));
+  /* sopra la cornice c'è il logo (.brand-page, alto 40px da 18px). In fondo
+     al primo schermo restano barra, titolo e cliente; la pillola qui compare
+     solo scorrendo */
+  --ftop: 76px;
+  /* sotto la cornice: barra dei comandi e margini (120px) più titolo e
+     cliente, alti una o due righe: --nh lo misura js/progetto.js (fitNames) */
+  --fh: max(300px, calc(100svh - var(--ftop) - 120px - var(--nh, 76px)));
 }
 
 main { position: relative; z-index: 1; }
@@ -71,8 +76,8 @@ main { position: relative; z-index: 1; }
   margin: 0; font-weight: 500; text-transform: uppercase;
   font-size: var(--fs-1); line-height: .9; letter-spacing: -.035em;
 }
-/* titolo e cliente lunghi: più piccoli, per restare nel primo schermo */
-/* con titoli lunghi il cliente va a capo, sempre allineato a destra */
+/* con titoli lunghi il cliente va a capo, sempre allineato a destra; la
+   cornice si accorcia di conseguenza (--nh) per tenerli nel primo schermo */
 .pj-client { text-align: right; margin-left: auto; }
 
 /* ─── apertura (js/progetto.js) ───
@@ -147,8 +152,14 @@ main > section, body > .foot { transition: opacity .8s var(--ease) .2s; }
 
 /* ─── telefono ─── */
 @media (max-width: 860px) {
-  :root { --ftop: 70px; --fh: min(60svh, 132vw); }
+  :root { --ftop: 68px; --fh: min(60svh, 132vw); }
+  /* su telefono le fasce laterali non ci sono: "Tutti i progetti" sta in
+     orizzontale in alto a destra, di fronte al logo */
   .pj-side { display: none; }
+  .pj-side-l {
+    display: block; top: 30px; left: auto; right: var(--pad); transform: none;
+    writing-mode: horizontal-tb;
+  }
   .pj-names { flex-direction: column; align-items: flex-start; gap: 6px; }
   .pj-client { text-align: left; margin-left: 0; }
   .pj-info { grid-template-columns: 1fr; gap: 20px; }

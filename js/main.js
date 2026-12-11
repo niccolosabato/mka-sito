@@ -7,11 +7,15 @@ import { createMosaic, PH } from "./mosaic.js";
 import { playIntro } from "./intro.js";
 import { initCal } from "./cal.js";
 import { bindOpen } from "./apri.js";
+import { initPill } from "./pill.js";
+import { initReveal } from "./reveal.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const easeOut = (t) => 1 - (1 - t) * (1 - t); // come recordstudio: a metà corsa è già al 75%
+const seg = (p, [a, b]) => clamp((p - a) / (b - a));
+const inOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const img = (name) => `img/${name}.jpg`;
 
@@ -76,6 +80,9 @@ const front = $("#heroFront");
 const reelUi = $("#reelUi");
 const reelPlayer = $("#reelPlayer");
 const pill = $("#pill");
+const topBar = $(".top");
+const topCoin = $("#topCoin");
+const heroCoin = $("#heroCoin");
 
 // tessere del mosaico e fermi immagine dello showreel (pos = punto di fuoco x, y)
 const mosaic = createMosaic($("#mosaic"), {
@@ -142,12 +149,15 @@ function update(now = performance.now()) {
   reelPlayer.style.clipPath = watchMode ? "none" : v < PH.ROLL ? "inset(50%)"
     : `inset(${rr.y}px ${rr.W - rr.x - rr.w}px ${rr.H - rr.y - rr.h}px ${rr.x}px round ${rr.r}px)`;
 
-  // logo e invito spariscono appena la roulette parte
+  // sottotitolo e invito spariscono appena la roulette parte, il logo lo
+  // chiude header() insieme al volo della moneta
   const f = clamp(v / 0.12);
   front.style.setProperty("--front", (1 - f).toFixed(3));
-  front.style.setProperty("--front-s", (1 + 0.08 * f).toFixed(3));
   front.style.setProperty("--cy", mosaic.shift.toFixed(1) + "px");
-  front.style.visibility = f >= 1 ? "hidden" : "visible";
+  const cg = goal > 0 ? 1 : 0;
+  c = reduced || !heroVisible ? cg : cg > c ? Math.min(cg, c + dt / COIN_T) : Math.max(cg, c - dt / COIN_T);
+  header(c);
+  front.style.visibility = f >= 1 && c >= 1 ? "hidden" : "visible";
   stage.style.setProperty("--shade", (1 - clamp((v - 0.28) / 0.12)).toFixed(3));
 
   // velature da cinema e comandi del reel a cornice aperta
@@ -160,8 +170,64 @@ function update(now = performance.now()) {
     navOn = on;
     pill.classList.toggle("on", on);
     document.body.classList.toggle("nav-on", on);
-    if (on) requestAnimationFrame(() => moveInd(lit || active));
+    if (on) requestAnimationFrame(() => nav.paint());
   }
+}
+
+/* ═══ testata: la moneta vola via, l'invito esce, il logo esteso resta ═══ */
+// È l'arrivo dell'intro (js/intro.js) al contrario: le lettere si richiudono
+// a cerchio dentro la moneta, poi la moneta parte in arco, fa un giro su se
+// stessa (larghezza schiacciata con |cos|, niente rotateY) e rimpicciolendosi
+// esce dallo schermo in alto (Niccolò non la voleva ferma nella testata,
+// 11/12/2026). "Prenota una call" intanto esce a destra, perché la call sta
+// nella pillola; il logo esteso in alto a sinistra resta.
+// c va da 0 a 1 in COIN_T secondi appena si scorre e torna a 0 tornando in
+// cima: tutto si riavvolge e la moneta rientra dall'alto fino alla O.
+// Nel logo grande la moneta vera (#heroCoin) si nasconde e al suo posto vola
+// #topCoin, spostata con un transform che parte esattamente sopra di lei.
+const COIN_T = 1.2;
+const LETTERS = [0, 0.5];    // le lettere si chiudono
+const TRAVEL = [0.3, 1];     // la moneta vola
+let c = 0, coinT = -1;
+const letterEls = [$(".hero-letters"), $(".hero-s")];
+function header(c) {
+  if (c === coinT) return;
+  coinT = c;
+  const o = inOut(c);
+  topBar.style.setProperty("--out", o.toFixed(4));
+  topBar.classList.toggle("is-out", o >= 1);
+
+  // lettere: il keyframe dell'intro rovesciato (raggio 90% → 20% → 0, la
+  // trasparenza solo nell'ultimo tratto), centrato sulla moneta
+  const q = inOut(seg(c, LETTERS));
+  letterEls.forEach((el) => {
+    if (q <= 0) { el.style.clipPath = el.style.opacity = ""; return; }
+    const r = q < 0.7 ? 90 - 70 * (q / 0.7) : 20 * (1 - (q - 0.7) / 0.3);
+    el.style.clipPath = `circle(${r.toFixed(2)}% at 58.7% 26.9%)`;
+    el.style.opacity = q < 0.7 ? "1" : (1 - (q - 0.7) / 0.3).toFixed(3);
+  });
+
+  const e = inOut(seg(c, TRAVEL));
+  heroCoin.style.visibility = e > 0 ? "hidden" : "";
+  topCoin.classList.toggle("on", e > 0 && e < 1);
+  if (e <= 0 || e >= 1) { topCoin.style.transform = ""; return; }
+
+  // dal posto nel logo (A) a un punto sopra lo schermo (B), lungo un arco: il
+  // punto di controllo sta di lato, come nell'intro, così la moneta curva
+  // invece di salire dritta. Le coordinate sono relative a #topCoin, al centro
+  // in alto nella testata
+  const a = heroCoin.getBoundingClientRect();
+  const bw = topCoin.offsetWidth;
+  const ax = a.left + a.width / 2 - (topCoin.offsetLeft + bw / 2);
+  const ay = a.top + a.height / 2 - (topCoin.offsetTop + bw / 2);
+  const by = -(topCoin.offsetTop + bw * 1.5);
+  const kx = ax * 0.45 + Math.min(innerWidth * 0.12, 160);
+  const ky = ay * 0.45;
+  const k1 = (1 - e) * (1 - e), k2 = 2 * (1 - e) * e, k3 = e * e;
+  const x = k1 * ax + k2 * kx, y = k1 * ay + k2 * ky + k3 * by;
+  const s = a.width / bw + (1 - a.width / bw) * e;
+  const sx = Math.max(0.06, Math.abs(Math.cos(e * 2 * Math.PI)));
+  topCoin.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(s * sx).toFixed(4)}, ${s.toFixed(4)})`;
 }
 
 /* ═══ fermata sullo showreel ═══ */
@@ -218,7 +284,6 @@ function loop(now) {
 }
 // fuori dall'apertura il ciclo non disegna: serve comunque aggiornare la pillola
 addEventListener("scroll", () => { if (!heroVisible) update(performance.now()); }, { passive: true });
-addEventListener("resize", () => moveInd(active));
 requestAnimationFrame(loop);
 
 // Showreel integrato. Di sfondo parte da solo, muto, in loop e taglia i bordi
@@ -296,48 +361,19 @@ setInterval(() => {
 }, 40);
 
 /* ═══ pillola: la capsula chiara segue la sezione corrente e il puntatore ═══ */
-const ind = $(".pill-ind");
-const links = $$(".pill a[data-sec]");
-const secs = links.map((a) => document.getElementById(a.dataset.sec));
-let active = null;   // voce della sezione in cui ci si trova
-let lit = null;      // voce sotto il mouse (solo mouse, mai dita)
-let going = null;    // voce appena toccata: la capsula ci resta finché lo scroll non si ferma
-
-function moveInd(a) {
-  if (!a || !a.offsetWidth) {
-    ind.style.opacity = 0;
-    links.forEach((l) => l.classList.remove("is-lit"));
-    return;
-  }
-  ind.style.opacity = 1;
-  ind.style.left = `${a.offsetLeft}px`;
-  ind.style.width = `${a.offsetWidth}px`;
-  links.forEach((l) => l.classList.toggle("is-lit", l === a));
-}
-const paint = () => moveInd(going || lit || active);
-
+// capsula, mouse e clic in js/pill.js (comune a tutte le pagine); qui solo la
 // sezione corrente: l'ultima il cui inizio ha passato la metà dello schermo.
 // In fondo alla pagina (piede) resta accesa l'ultima, cioè la call.
+const nav = initPill(pill, { onSettle: () => findActive() });
+const links = nav.links.filter((a) => a.dataset.sec);
+const secs = links.map((a) => document.getElementById(a.dataset.sec));
 function findActive() {
   const mid = innerHeight / 2;
   let a = null;
   secs.forEach((sec, k) => { if (sec && sec.getBoundingClientRect().top <= mid) a = links[k]; });
-  if (a !== active) { active = a; paint(); }
+  nav.setActive(a);
 }
-
-links.forEach((a) => {
-  a.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { lit = a; paint(); } });
-  // al tocco la capsula va dritta alla destinazione, senza passare per le sezioni attraversate
-  a.addEventListener("click", () => { going = a; lit = null; paint(); settle(); });
-});
-pill.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { lit = null; paint(); } });
-
-let settleT = 0;
-function settle() {
-  clearTimeout(settleT);
-  settleT = setTimeout(() => { going = null; findActive(); paint(); }, going ? 220 : 0);
-}
-addEventListener("scroll", () => { findActive(); if (going) settle(); }, { passive: true });
+addEventListener("scroll", findActive, { passive: true });
 
 // "Showreel" porta a metà del tratto bloccato, dove il reel è già aperto
 // (l'apertura parte appena si lascia la cima, vedi update()).
@@ -352,16 +388,11 @@ if (location.hash === "#showreel") {
   history.replaceState(null, "", location.pathname);
   requestAnimationFrame(() => scrollTo({ top: reelY(), behavior: "auto" }));
 }
-addEventListener("resize", () => { findActive(); paint(); });
+addEventListener("resize", findActive);
 findActive();
 
 /* ═══ ingressi ═══ */
-const revIO = new IntersectionObserver((entries) => {
-  entries.forEach((e) => {
-    if (e.isIntersecting) { e.target.classList.add("in"); revIO.unobserve(e.target); }
-  });
-}, { rootMargin: "0px 0px -8% 0px" });
-$$(".reveal").forEach((el) => revIO.observe(el));
+initReveal();
 
 /* ═══ passaggio del mouse su card e blocchi dei servizi ═══ */
 // Niente :hover nel CSS: scorrendo con la rotella il mouse resta fermo e la

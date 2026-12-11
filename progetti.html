@@ -11,24 +11,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Datatype:wdth,wght@75..100,100..900&family=Radio+Canada+Big:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<!-- passaggi animati tra le pagine: script classico, deve esserci prima del primo disegno -->
+<script src="js/passaggi.js"></script>
 <style>
-  /* in alto basta lo spazio per la testata fissa più un po' di respiro */
-  .index { padding: max(110px, 12vh) var(--pad) 18vh; }
-  /* torna da dove si è arrivati (home o progetto), se no alla sezione progetti della home */
-  .back {
-    display: inline-flex; align-items: center; gap: 10px; margin-bottom: 36px;
-    padding: 11px 20px; line-height: 1; border: 1px solid var(--cream); font-size: var(--fs-3); text-decoration: none;
-    transition: background .3s, color .3s;
-  }
-  /* freccia disegnata in SVG e centrata con flex: il carattere della freccia
-     nel font stava più alto o più basso della scritta a seconda del dispositivo */
-  .back svg { width: 16px; height: 16px; flex: none; transition: transform .4s var(--ease); }
-  .back:focus-visible { background: var(--cream); color: var(--black); outline: none; }
-  /* hover solo con il mouse: sul telefono restava acceso dopo il tocco */
-  @media (hover: hover) {
-    .back:hover { background: var(--cream); color: var(--black); }
-    .back:hover svg { transform: translateX(-4px); }
-  }
+  /* in alto c'è il logo (.brand-page), poi un po' di respiro */
+  .index { padding: max(110px, 12vh) var(--pad) 12vh; }
   .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(241,237,228,.2); }
   .rows a {
     display: grid; grid-template-columns: calc(var(--fs-2) * 1.5) 1.4fr 1fr 1fr 40px; align-items: baseline; gap: 16px;
@@ -65,25 +52,31 @@
 </head>
 <body class="nav-on">
 <div class="grain" aria-hidden="true"></div>
-<header class="top">
-  <a class="brand" href="index.html" aria-label="MKA, torna alla home">
-    <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
-  </a>
-  <a class="cta-top" href="index.html#call">Prenota una call</a>
-</header>
+<!-- il logo esteso in alto a sinistra porta alla home (niente testata fissa) -->
+<a class="brand-page" href="index.html" aria-label="MKA, Matrioska Creativa: home">
+  <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
+</a>
 
 <main class="index">
-  <a class="back" id="back" href="index.html#progetti"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H2.5M7 3.5 2.5 8 7 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg><span>Indietro</span></a>
   <h1 class="sec-title" style="margin-bottom:clamp(40px,7vw,96px)">Tutti i progetti</h1>
   <ul class="rows" id="rows"></ul>
 </main>
 
+<footer class="foot">
+  <a class="foot-home" href="index.html" aria-label="Matrioska Creativa, home"><img class="foot-logo" src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346" loading="lazy"></a>
+  <div class="foot-row">
+    <span>©2026 MKA</span>
+    <a href="https://www.instagram.com/mka.collective/" target="_blank" rel="noopener">Instagram &#8599;</a>
+    <a href="https://vimeo.com/user266208334" target="_blank" rel="noopener">Vimeo &#8599;</a>
+  </div>
+</footer>
+
 <div class="peek" id="peek" aria-hidden="true"><img alt="" id="peekImg"></div>
 
-<nav class="pill on" aria-label="Navigazione">
+<nav class="pill on" id="pill" aria-label="Navigazione">
   <span class="pill-ind" aria-hidden="true" style="opacity:0"></span>
   <a href="index.html#showreel" class="pl-reel">Showreel</a>
-  <a href="index.html#progetti" class="is-lit" style="background:#fafafa">Progetti</a>
+  <a href="progetti.html" class="pl-current" aria-current="page">Progetti</a>
   <a href="index.html#servizi">Servizi</a>
   <i class="pill-sep" aria-hidden="true"></i>
   <a href="index.html#call" class="pill-call">Prenota call</a>
@@ -92,13 +85,10 @@
 <script type="module">
   import { PROJECTS } from "./js/data.js";
   import { bindOpen } from "./js/apri.js";
-  // "Indietro": se si arriva da una pagina del sito torna lì (con la posizione di
-  // scroll che il browser ricorda), se no alla sezione progetti della home
-  document.getElementById("back").addEventListener("click", (e) => {
-    let same = false;
-    try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch { /* niente */ }
-    if (same && history.length > 1) { e.preventDefault(); history.back(); }
-  });
+  import { initPill } from "./js/pill.js";
+  // pillola: capsula su "Progetti", segue il mouse sulle altre voci
+  const pillNav = initPill(document.querySelector(".pill"));
+  pillNav.setActive(document.querySelector(".pill .pl-current"));
   const rows = document.getElementById("rows");
   rows.innerHTML = PROJECTS.map((p, i) => `
     <li><a href="progetto.html?p=${p.slug}" data-img="img/${p.imgs[0]}.jpg" data-pos="${p.pos || "50% 50%"}">
@@ -109,9 +99,9 @@
     </a></li>`).join("");
   const peek = document.getElementById("peek"), pimg = document.getElementById("peekImg");
   // al clic l'anteprima che segue il mouse diventa la cornice del progetto (js/apri.js).
-  // Senza anteprima (telefono) la cornice si apre dal centro.
   bindOpen(rows, "a", (a) => ({
-    el: peek.classList.contains("on") ? peek : null,
+    // senza anteprima (telefono) la miniatura nasce dalla riga toccata
+    el: peek.classList.contains("on") && peek.offsetWidth ? peek : null, row: a,
     src: a.dataset.img, pos: a.dataset.pos, radius: "0px",
   }));
   // l'anteprima è il cursore: centrata sul puntatore, la freccia sparisce sopra

@@ -77,7 +77,8 @@ export function createMosaic(canvas, { tiles, stills, reduced }) {
     W = w; H = h; dpr = d;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    gap = Math.max(10, Math.min(26, W * 0.018));
+    // spazio tra le tessere: era 10-26px, ridotto su richiesta di Niccolò (11/12/2026)
+    gap = Math.max(4, Math.min(10, W * 0.007));
     VH = Math.min(H, svh() || H);
     cy = visCenter();
     // su telefono le tre file riempiono l'altezza con la barra (svh), così si

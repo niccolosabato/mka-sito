@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Datatype:wdth,wght@75..100,100..900&family=Radio+Canada+Big:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<!-- passaggi animati tra le pagine: script classico, deve esserci prima del primo disegno -->
+<script src="js/passaggi.js"></script>
 <script>
   // intro della moneta: la classe va messa prima del primo disegno, se no si vede il sito e poi sparisce.
   // Se js/main.js non parte entro 4 secondi, il sito si mostra comunque.
@@ -38,13 +40,18 @@
   <a class="brand" href="#top" aria-label="MKA, torna all'inizio">
     <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
   </a>
+  <!-- la moneta del logo: entrando nello showreel vola via dal logo grande ed
+       esce dallo schermo in alto, mentre marchio e invito escono ai lati (js/main.js) -->
+  <div class="top-coin" id="topCoin" aria-hidden="true">
+    <img src="logo/moneta-crema.svg" alt="" width="396" height="396">
+  </div>
   <a class="cta-top" href="#call">Prenota una call</a>
 </header>
 
 
 <main>
 
-<!-- ═══ APERTURA: mosaico inclinato che si raddrizza fino allo showreel ═══ -->
+<!-- ═══ APERTURA: mosaico a roulette che si ferma sullo showreel ═══ -->
 <section class="hero" id="top" aria-label="Apertura e showreel">
   <div class="hero-stage">
 
@@ -52,6 +59,8 @@
     <noscript><img class="mosaic-nojs" src="img/estate-italiana-shoot.jpg" alt=""></noscript>
     <!-- player Vimeo dello showreel, allineato da js/main.js alla tessera centrale -->
     <div class="reel-player" id="reelPlayer" aria-hidden="true"></div>
+    <!-- la moneta gira finché lo showreel non parte (CSS: sparisce con .ready sul player) -->
+    <div class="loader reel-loader" aria-hidden="true"><img src="logo/moneta-crema.svg" alt="" width="396" height="396"></div>
 
     <div class="hero-shade" aria-hidden="true"></div>
 
@@ -134,7 +143,7 @@
 </main>
 
 <footer class="foot">
-  <img class="foot-logo" src="logo/matrioska-creativa-crema.svg" alt="Matrioska Creativa" width="1010" height="346" loading="lazy">
+  <a class="foot-home" href="#top" aria-label="Matrioska Creativa, torna all'inizio"><img class="foot-logo" src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346" loading="lazy"></a>
   <div class="foot-row">
     <span>©2026 MKA</span>
     <a href="https://www.instagram.com/mka.collective/" target="_blank" rel="noopener">Instagram &#8599;</a>
@@ -142,7 +151,7 @@
   </div>
 </footer>
 
-<!-- Pillola di navigazione: compare solo quando lo showreel è a tutto schermo -->
+<!-- Pillola di navigazione, uguale in tutte le pagine (js/pill.js): nella home compare solo quando lo showreel è a tutto schermo -->
 <nav class="pill" id="pill" aria-label="Navigazione">
   <span class="pill-ind" aria-hidden="true"></span>
   <a href="#top" data-sec="top" class="pl-reel">Showreel</a>

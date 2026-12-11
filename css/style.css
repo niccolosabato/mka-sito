@@ -104,6 +104,10 @@ button { font: inherit; color: inherit; }
 }
 /* logo esteso (MATRIOSKA CREATIVA su due righe), niente scritte in Datatype */
 .brand img { display: block; height: 40px; width: auto; }
+/* nelle altre pagine c'è solo il logo esteso in alto a sinistra, che porta
+   alla home: non è fisso, scorre via con la pagina */
+.brand-page { position: absolute; z-index: 60; top: 18px; left: var(--pad); display: block; }
+.brand-page img { display: block; height: 40px; width: auto; }
 .cta-top {
   height: 34px; display: inline-flex; align-items: center; padding: 0 14px;
   border-radius: 0; background: var(--yellow); color: var(--black);
@@ -111,6 +115,21 @@ button { font: inherit; color: inherit; }
   transition: background-color .3s;
 }
 @media (hover: hover) { .cta-top:hover { background: #BEB50E; } }
+/* Solo nella home: entrando nello showreel l'invito esce a destra (--out da
+   0 a 1, scritto da js/main.js), perché la call sta già nella pillola. Il
+   logo esteso resta. La moneta del logo grande vola via ed esce dallo
+   schermo in alto: .top-coin serve solo a quel volo (transform da
+   js/main.js). Altre pagine: niente testata, solo .brand-page */
+.cta-top { translate: calc(var(--out, 0) * (100% + var(--pad) + 24px)) 0; }
+.top.is-out .cta-top { visibility: hidden; }
+.top-coin {
+  --cw: 46px;
+  position: absolute; left: calc(50% - var(--cw) / 2); top: 15px;
+  width: var(--cw); height: var(--cw);
+  transform-origin: 50% 50%; visibility: hidden; pointer-events: none;
+}
+.top-coin.on { visibility: visible; }
+.top-coin img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 30px rgba(0,0,0,.35)); }
 
 
 /* ═══ APERTURA ═══ */
@@ -142,9 +161,8 @@ button { font: inherit; color: inherit; }
   position: absolute; inset: 0; z-index: 3;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 0 var(--pad);
-  opacity: var(--front, 1);
   /* --cy (da js/main.js): sale al centro della parte visibile quando la barra degli indirizzi c'è */
-  transform: translateY(var(--cy, 0px)) scale(var(--front-s, 1));
+  transform: translateY(var(--cy, 0px));
   pointer-events: none;
 }
 .hero-front a { pointer-events: auto; }
@@ -173,6 +191,9 @@ button { font: inherit; color: inherit; }
    Con .intro sull'html tutto il resto è nascosto, il fondo resta nero. */
 .intro .mosaic, .intro .hero-shade, .intro .top, .intro .hero-line,
 .intro .hero-bottom, .intro .hero-letters, .intro .hero-coin, .intro .hero-s { opacity: 0; }
+/* sottotitolo e invito spariscono appena parte la roulette (--front da js/main.js);
+   le lettere invece si chiudono dentro la moneta, come l'intro al contrario */
+.hero-line, .hero-bottom { opacity: var(--front, 1); }
 .hero-line {
   position: absolute; left: 0; right: 0; top: calc(50% + var(--logo-w) * 346 / 1010 / 2 + 22px);
   margin: 0; text-align: center; font-size: var(--fs-3);
@@ -346,6 +367,7 @@ button { font: inherit; color: inherit; }
   transition: left .45s var(--ease), width .45s var(--ease), opacity .3s;
 }
 .pill-sep { width: 1px; height: 28px; background: rgba(250, 250, 250, .14); }
+
 .pill a.pill-call { background: var(--yellow); color: var(--black); transition: color .3s, opacity .4s, background-color .3s; }
 @media (hover: hover) { .pill a.pill-call:hover { background: #BEB50E; } }
 /* nella sezione della call la capsula chiara passa sopra il bottone giallo */
@@ -526,6 +548,7 @@ button { font: inherit; color: inherit; }
 
 /* ─── piede ─── */
 .foot { position: relative; z-index: 2; background: var(--black); padding: 10vh var(--pad) 130px; }
+.foot-home { display: block; }
 .foot-logo { width: 100%; height: auto; }
 .foot-row {
   display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 40px;
@@ -557,10 +580,65 @@ button { font: inherit; color: inherit; }
   .svc-inner { padding-left: clamp(22px, 2.6vw, 40px); }
   .sec-head { grid-template-columns: 1fr; gap: 20px; }
   .link-all { justify-self: start; }
-  .brand img { height: 32px; }
+  .brand img, .brand-page img { height: 32px; }
+  .top-coin { --cw: 38px; top: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .grain, .hint::after, .vc-buffering .vc-head { animation: none !important; }
   .reveal { opacity: 1; transform: none; transition: none; }
 }
+/* sfumatura e scritte della card portate nella miniatura che vola (js/apri.js) */
+.fly-shade { position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(0,0,0,.75)); }
+.fly .card-meta { z-index: 2; }
+
+/* ─── passaggi tra le pagine (View Transitions, js/passaggi.js) ───
+   Di base uno stacco di montaggio: la pagina vecchia si stringe appena e si
+   spegne, la nuova entra appena ingrandita e si assesta. Gli elementi con un
+   nome (vt-progetto, vt-titolo, vt-call) volano da una pagina all'altra. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+:root { --vt-ease: cubic-bezier(.76, 0, .24, 1); }
+::view-transition-old(root) { animation: vt-out .32s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vt-in .5s cubic-bezier(.22, 1, .36, 1) .14s both; }
+@keyframes vt-out { to { opacity: 0; transform: scale(.985); } }
+@keyframes vt-in { from { opacity: 0; transform: scale(1.015); } }
+::view-transition-group(*) { animation-duration: .75s; animation-timing-function: var(--vt-ease); }
+
+/* titolo del progetto → titolo della sua riga nell'elenco: la fotografia
+   del titolo si spegne a fine corsa, mentre si accende quello della riga
+   (js/passaggi.js, landOnRow) */
+::view-transition-old(vt-progetto) { height: 100%; animation: vt-late-out .75s var(--vt-ease) both; }
+@keyframes vt-late-out { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vt-late-in { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+
+/* "Prenota call": il giallo del bottone si allarga sul calendario e si spegne */
+::view-transition-image-pair(vt-call) { animation: vt-yellow .75s var(--vt-ease) both; }
+@keyframes vt-yellow { 0%, 55% { background: var(--yellow); } 100% { background: transparent; } }
+::view-transition-old(vt-call) { animation: vt-quick-out .18s linear both; }
+::view-transition-new(vt-call) { animation: vt-late-in .75s var(--vt-ease) both; }
+@keyframes vt-quick-out { to { opacity: 0; } }
+
+/* ─── caricamento dei video: la moneta gira su se stessa ───
+   Come nell'intro: la larghezza si schiaccia e torna (|cos|), mai rotateY,
+   che mostrerebbe la scritta allo specchio. Resta finché il player non ha
+   .ready (js/vimeo.js, al primo fotogramma), sopra i fermi immagine. Senza
+   video vero (oggi) gira all'infinito. Showreel: solo a reel aperto
+   (body.nav-on, messa da js/main.js insieme alla pillola) */
+.loader {
+  position: absolute; left: 50%; top: 50%; z-index: 2; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  pointer-events: none; opacity: 0; transition: opacity .5s;
+}
+.loader img {
+  display: block; width: 100%; height: 100%;
+  filter: drop-shadow(0 6px 24px rgba(0,0,0,.55));
+  animation: coin-spin 1.6s infinite;
+}
+@keyframes coin-spin {
+  0%, 50% { scale: 1 1; animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  25%, 75% { scale: .06 1; animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  100% { scale: 1 1; }
+}
+.pj-video:not(.ready) ~ .loader, body.nav-on .reel-player:not(.ready) ~ .reel-loader { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .loader img { animation: none; } }
+@media (max-width: 860px) { .loader { width: 44px; height: 44px; margin: -22px 0 0 -22px; } }

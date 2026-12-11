@@ -7,6 +7,8 @@ import { PROJECTS } from "./data.js";
 import { VIMEO, mountInline } from "./vimeo.js";
 import { createControls } from "./controls.js";
 import { OPEN_KEY, BRACKETS, bindOpen } from "./apri.js";
+import { initPill } from "./pill.js";
+import { initReveal } from "./reveal.js";
 
 window.mkaProgetto = true; // ferma il ripiego dell'<head>
 
@@ -24,6 +26,7 @@ const main = $("#pj");
 
 if (k < 0) {
   root.classList.remove("pj-enter");
+  document.getElementById("fly0")?.remove();
   main.innerHTML = `
     <section class="pj-missing">
       <p class="label">Progetto non trovato</p>
@@ -54,7 +57,7 @@ function build(p) {
     <div class="pj-player" id="player">
       <div class="pj-frame" id="frame" aria-label="Video di ${p.title}">
         <div class="pj-stills">${p.imgs.map((n, i) => pic(n, i ? "" : "on", false)).join("")}</div>
-        ${video ? '<div class="pj-video" id="pjVideo" aria-hidden="true"></div>' : ""}
+        ${video ? '<div class="pj-video" id="pjVideo" aria-hidden="true"></div><div class="loader" aria-hidden="true"><img src="logo/moneta-crema.svg" alt="" width="396" height="396"></div>' : ""}
       </div>
       <div class="pj-bar pj-ui" id="bar"></div>
     </div>
@@ -88,7 +91,7 @@ function build(p) {
       <a class="pn pn-${cls}" href="progetto.html?p=${q.slug}">
         <span class="pn-media"><img src="${img(q.imgs[0])}" alt="" loading="lazy" style="object-position:${q.pos || "50% 50%"}"></span>
         <span class="pn-word">${word}</span>
-        <span class="pn-t">${q.title} · ${q.client}</span>
+        <span class="pn-t">${q.title.toLowerCase().startsWith(q.client.toLowerCase()) ? q.title : `${q.title} · ${q.client}`}</span>
         ${BRACKETS}
       </a>`).join("")}
   </nav>`;
@@ -103,6 +106,7 @@ function build(p) {
   // se nella miniatura si vedeva un altro fermo immagine, si riparte da quello
   let cur = Math.max(0, stills.findIndex((s) => from?.src && s.src.endsWith(from.src)));
   stills.forEach((s, j) => s.classList.toggle("on", j === cur));
+  fitNames();
   enter(stills[cur], from);
   const vc = controls();
   const show = slideshow(stills, cur, vc);
@@ -115,7 +119,7 @@ function build(p) {
       vc.attach(player);
     });
   }
-  reveals();
+  initReveal();
   pillOnScroll();
   bindOpen($(".pj-pn"), "a.pn", (a) => {
     const im = $(".pn-media img", a);
@@ -127,17 +131,25 @@ function build(p) {
 async function enter(still, from) {
   if (!root.classList.contains("pj-enter")) return;
   const frame = $("#frame");
-  await Promise.race([still.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
+  await Promise.race([Promise.all([still.decode().catch(() => {}), document.fonts.ready]), new Promise((r) => setTimeout(r, 1200))]);
+  fitNames(); // con il font vero titolo e cliente possono andare a capo in modo diverso
+  // arrivando con un passaggio (js/passaggi.js) la classe è già stata tolta
+  if (!root.classList.contains("pj-enter")) { document.getElementById("fly0")?.remove(); return; }
   const f = frame.getBoundingClientRect();
   // arrivando da un link diretto si parte da un riquadro piccolo al centro della cornice
   const w0 = Math.min(f.width * 0.36, 520), h0 = w0 * 0.62;
   const s = from?.rect || { x: f.left + (f.width - w0) / 2, y: f.top + (f.height - h0) / 2, w: w0, h: h0 };
 
-  const fly = document.createElement("div");
-  fly.className = "fly";
-  Object.assign(fly.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` });
-  fly.innerHTML = `<img src="${still.src}" alt="" style="object-position:${still.style.objectPosition}">`;
-  document.body.append(fly);
+  // la miniatura c'è già se l'ha messa lo script in cima al <body>
+  let fly = document.getElementById("fly0");
+  if (!fly || !from?.rect) {
+    fly?.remove();
+    fly = document.createElement("div");
+    fly.className = "fly";
+    Object.assign(fly.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` });
+    fly.innerHTML = `<img src="${still.src}" alt="" style="object-position:${still.style.objectPosition}">`;
+    document.body.append(fly);
+  }
   root.classList.add("pj-flying");
 
   const ease = "cubic-bezier(.76, 0, .24, 1)";
@@ -150,6 +162,18 @@ async function enter(still, from) {
   root.classList.remove("pj-flying", "pj-enter"); // da qui entrano titolo, timeline e comandi (CSS)
   requestAnimationFrame(() => fly.remove());
 }
+
+/* ═══ titolo e cliente sempre nel primo schermo ═══ */
+// Se vanno su due righe la cornice si accorcia (--nh in css/progetto.css).
+// L'altezza dei nomi non dipende dalla cornice (sono larghi quanto la
+// pagina), quindi non c'è rischio di rimbalzi.
+function fitNames() {
+  // su :root, dove è definita --fh (una variabile si risolve dove è dichiarata)
+  const names = $(".pj-names");
+  if (names) root.style.setProperty("--nh", `${names.offsetHeight}px`);
+}
+addEventListener("resize", fitNames);
+document.fonts?.ready.then(fitNames);
 
 /* ═══ fermi immagine nella cornice, finché non parte il video ═══ */
 // La timeline della barra segue il giro dei fermi immagine. stop() quando c'è il video.
@@ -213,16 +237,13 @@ function controls() {
   return vc;
 }
 
-function reveals() {
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-  }, { rootMargin: "0px 0px -8% 0px" });
-  $$(".reveal").forEach((el) => io.observe(el));
-}
 
-// la pillola si apre dal centro appena si scorre, come nella home quando parte lo showreel
+// pillola: capsula su "Progetti", segue il mouse sulle altre voci (js/pill.js).
+// Si apre dal centro appena si scorre, come nella home quando parte lo
+// showreel: in cima coprirebbe titolo e cliente (scelta di Niccolò)
 function pillOnScroll() {
   const pill = $("#pill");
+  initPill(pill).setActive($(".pl-current", pill));
   const set = () => pill.classList.toggle("on", scrollY > 24);
   addEventListener("scroll", set, { passive: true });
   set();

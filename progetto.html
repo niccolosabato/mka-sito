@@ -11,31 +11,51 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Datatype:wdth,wght@75..100,100..900&family=Radio+Canada+Big:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<!-- passaggi animati tra le pagine: script classico, deve esserci prima del primo disegno -->
+<script src="js/passaggi.js"></script>
 <link rel="stylesheet" href="css/progetto.css">
 <script>
   // apertura della cornice: la classe va messa prima del primo disegno, se no si
   // vedono titolo e comandi e poi spariscono. Ripiego dopo 4 secondi se js/progetto.js non parte.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.documentElement.classList.add("pj-enter");
-    setTimeout(function () { if (!window.mkaProgetto) document.documentElement.classList.remove("pj-enter"); }, 4000);
+    setTimeout(function () {
+      if (window.mkaProgetto) return;
+      document.documentElement.classList.remove("pj-enter");
+      var f = document.getElementById("fly0"); if (f) f.remove();
+    }, 4000);
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 </script>
 </head>
 <body class="nav-on">
 <div class="grain" aria-hidden="true"></div>
+<!-- il logo esteso in alto a sinistra porta alla home (niente testata fissa) -->
+<a class="brand-page" href="index.html" aria-label="MKA, Matrioska Creativa: home">
+  <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
+</a>
+<script>
+  // la miniatura cliccata (js/apri.js) torna sullo schermo al primo disegno,
+  // dove la pagina di prima l'ha lasciata. Se aspettasse js/progetto.js
+  // sparirebbe per tutto il caricamento dei moduli e poi ricomparirebbe.
+  // Da qui la fa volare enter() di js/progetto.js
+  try {
+    var o = document.documentElement.classList.contains("pj-enter") && JSON.parse(sessionStorage.getItem("mka-apri") || "null");
+    if (o && o.rect && o.src && o.slug === new URLSearchParams(location.search).get("p")) {
+      var f = document.createElement("div"), im = new Image();
+      f.className = "fly"; f.id = "fly0";
+      f.style.cssText = "left:" + o.rect.x + "px;top:" + o.rect.y + "px;width:" + o.rect.w + "px;height:" + o.rect.h + "px";
+      im.alt = ""; im.src = o.src; im.style.objectPosition = o.pos || "50% 50%";
+      f.appendChild(im); document.body.appendChild(f);
+    }
+  } catch (e) { /* senza storage parte enter() da solo */ }
+</script>
 
-<header class="top">
-  <a class="brand" href="index.html" aria-label="MKA, torna alla home">
-    <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
-  </a>
-  <a class="cta-top" href="index.html#call">Prenota una call</a>
-</header>
 
 <main id="pj"><!-- riempita da js/progetto.js con il progetto di ?p= --></main>
 
 <footer class="foot">
-  <img class="foot-logo" src="logo/matrioska-creativa-crema.svg" alt="Matrioska Creativa" width="1010" height="346" loading="lazy">
+  <a class="foot-home" href="index.html" aria-label="Matrioska Creativa, home"><img class="foot-logo" src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346" loading="lazy"></a>
   <div class="foot-row">
     <span>©2026 MKA</span>
     <a href="https://www.instagram.com/mka.collective/" target="_blank" rel="noopener">Instagram &#8599;</a>
@@ -43,11 +63,11 @@
   </div>
 </footer>
 
-<!-- la pillola si apre appena si scorre (js/progetto.js): in cima coprirebbe il titolo -->
+<!-- pillola di navigazione, uguale in tutte le pagine (js/pill.js). Qui si apre appena si scorre: in cima coprirebbe il titolo -->
 <nav class="pill" id="pill" aria-label="Navigazione">
   <span class="pill-ind" aria-hidden="true" style="opacity:0"></span>
   <a href="index.html#showreel" class="pl-reel">Showreel</a>
-  <a href="progetti.html" class="is-lit" style="background:#fafafa">Progetti</a>
+  <a href="progetti.html" class="pl-current">Progetti</a>
   <a href="index.html#servizi">Servizi</a>
   <i class="pill-sep" aria-hidden="true"></i>
   <a href="index.html#call" class="pill-call">Prenota call</a>

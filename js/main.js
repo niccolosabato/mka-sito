@@ -6,7 +6,7 @@ import { createMosaic, PH } from "./mosaic.js";
 import { playIntro } from "./intro.js";
 import { initCal } from "./cal.js";
 import { bindOpen } from "./apri.js";
-import { initPill } from "./pill.js";
+import { initPill, CALL_KEY } from "./pill.js";
 import { initReveal } from "./reveal.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -359,6 +359,33 @@ if (location.hash === "#showreel") {
   history.replaceState(null, "", location.pathname);
   requestAnimationFrame(() => scrollTo({ top: reelY(), behavior: "auto" }));
 }
+// arrivo da "Prenota call" di un'altra pagina che è tornata qui nella
+// cronologia (js/pill.js): dalla back/forward cache (pageshow) o, se il
+// browser non l'aveva tenuta, caricata di nuovo. Si va alla call come con il
+// link index.html#call. Se la pagina è stata caricata di nuovo, il browser a
+// fine caricamento rimetterebbe lo scroll della voce (la cima): per questa
+// volta il ripristino è manuale e la call si raggiunge di nuovo dopo "load"
+function goCall() {
+  try {
+    if (sessionStorage.getItem(CALL_KEY) !== "1") return false;
+    sessionStorage.removeItem(CALL_KEY);
+  } catch { return false; }
+  $("#call").scrollIntoView({ behavior: "instant" });
+  return true;
+}
+const toCall = goCall();
+if (toCall) {
+  history.scrollRestoration = "manual";
+  const again = () => requestAnimationFrame(() => {
+    $("#call").scrollIntoView({ behavior: "instant" });
+    history.scrollRestoration = "auto";
+  });
+  if (document.readyState === "complete") again();
+  else addEventListener("load", again, { once: true });
+}
+// window.mkaToCall: per js/passaggi.js, che a pagereveal (dopo pageshow) dà
+// al calendario il nome del passaggio giallo
+addEventListener("pageshow", (e) => { if (e.persisted && goCall()) window.mkaToCall = true; });
 addEventListener("resize", findActive);
 findActive();
 
@@ -420,4 +447,4 @@ addEventListener("scroll", () => { if (!check) check = requestAnimationFrame(rec
 document.documentElement.addEventListener("pointerleave", () => { mx = my = -1; setLit(null); });
 
 /* ═══ prenota una call: calendario Cal.com ═══ */
-initCal();
+initCal({ now: toCall });

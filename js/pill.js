@@ -8,6 +8,28 @@
 // La capsula si posiziona con offsetLeft/offsetWidth: se la voce è nascosta
 // la capsula sparisce.
 
+// "Prenota call" dalle altre pagine (index.html#call). Un link normale
+// ricaricherebbe la home e con lei il calendario di Cal.com. Se la home è già
+// nella cronologia della scheda si torna a quella voce: il browser la tiene in
+// memoria (back/forward cache) con il calendario già montato, e la home, vista
+// la chiave CALL_KEY, va da sola alla sezione della call. Serve la Navigation
+// API (Chrome, Edge, Safari e Firefox recenti); senza, o se la home non c'è
+// nella cronologia, resta il link normale.
+export const CALL_KEY = "mka-call";
+function backToCall(e) {
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const nav = window.navigation;
+  if (!nav?.entries || !nav.currentEntry) return;
+  const home = new URL("index.html", location.href).pathname;
+  const homes = [home, home.slice(0, -"index.html".length)];
+  const here = nav.currentEntry.index;
+  const hit = nav.entries().filter((en) => en.index < here && en.url && homes.includes(new URL(en.url).pathname)).pop();
+  if (!hit) return;
+  e.preventDefault();
+  try { sessionStorage.setItem(CALL_KEY, "1"); } catch { return void (location.href = "index.html#call"); }
+  nav.traverseTo(hit.key);
+}
+
 export function initPill(pill, { onSettle } = {}) {
   const ind = pill.querySelector(".pill-ind");
   const links = [...pill.querySelectorAll("a")];
@@ -35,6 +57,7 @@ export function initPill(pill, { onSettle } = {}) {
   }
 
   links.forEach((a) => {
+    if (a.getAttribute("href") === "index.html#call") a.addEventListener("click", backToCall);
     // sulle dita pointerenter arriva al tocco e farebbe saltare la capsula
     a.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { lit = a; paint(); } });
     a.addEventListener("click", (e) => {

@@ -36,7 +36,10 @@ function loader() {
   })(window, "https://app.cal.com/embed/embed.js", "init");
 }
 
+let mounted = false;
 function mount() {
+  if (mounted) return;
+  mounted = true;
   loader();
   const Cal = window.Cal;
   Cal("init", "mka", { origin: "https://app.cal.com" });
@@ -69,14 +72,25 @@ function mount() {
   });
 }
 
-// il calendario pesa: si carica solo quando la sezione si avvicina
-export function initCal() {
-  const box = document.querySelector(BOX);
-  if (!box) return;
-  const io = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    io.disconnect();
+// Il calendario si monta all'inizio della visita e resta carico: chi preme
+// "Prenota una call" (dall'apertura o dalla pillola) lo trova già pronto.
+// Pesa, quindi parte dopo il caricamento della pagina, nel primo momento
+// libero del browser, per non togliere banda e tempo a intro, mosaico e
+// showreel. Se prima di allora il puntatore, un tocco o il focus arrivano su
+// un link alla call, o se si arriva con index.html#call, parte subito.
+export function initCal({ now = false } = {}) {
+  if (!document.querySelector(BOX)) return;
+  const early = (e) => { if (e.target instanceof Element && e.target.closest('a[href="#call"]')) start(); };
+  const intents = ["pointerover", "touchstart", "focusin"];
+  function start() {
+    intents.forEach((t) => removeEventListener(t, early, true));
     mount();
-  }, { rootMargin: "800px 0px" });
-  io.observe(box);
+  }
+  // arrivando già diretti alla call (index.html#call, o `now` da js/main.js
+  // quando un'altra pagina è tornata qui per la call) parte subito
+  if (now || location.hash === "#call") return start();
+  intents.forEach((t) => addEventListener(t, early, { capture: true, passive: true }));
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 300));
+  if (document.readyState === "complete") idle();
+  else addEventListener("load", idle, { once: true });
 }

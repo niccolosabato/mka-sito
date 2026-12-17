@@ -44,6 +44,20 @@
     return null;
   }
 
+  // "Prenota call" delle altre pagine può tornare alla home già nella
+  // cronologia invece di caricare index.html#call (js/pill.js): la voce
+  // d'arrivo è la home senza #call, ma il passaggio è lo stesso. La home lo
+  // sa dalla chiave in sessionStorage (ricaricata, prima che giri js/main.js)
+  // o da window.mkaToCall (tornata dalla cache: js/main.js l'ha già letta a
+  // pageshow, che viene prima di pagereveal)
+  function backToCall(a, to) {
+    return file(to) === "index.html" && new URL(a.href).hash === "#call" && file(new URL(a.href)) === "index.html";
+  }
+  function arrivingToCall(here, fromCache) {
+    if (here.hash === "#call" || fromCache) return true;
+    try { return sessionStorage.getItem("mka-call") === "1"; } catch (e) { return false; }
+  }
+
   var clicked = null; // ultimo link cliccato, per dargli il nome in pageswap
   document.addEventListener("click", function (e) {
     clicked = e.target.closest ? e.target.closest("a[href]") : null;
@@ -61,8 +75,8 @@
     if (isProject(here) && isProjects(to)) {
       els.push(document.querySelector(".pj-title"));
       name(els[0], NAME_PJ);
-    } else if (clicked && new URL(clicked.href).href === to.href) {
-      var call = to.hash === "#call" && clicked.matches(".pill-call, .btn-yellow");
+    } else if (clicked && (new URL(clicked.href).href === to.href || backToCall(clicked, to))) {
+      var call = (to.hash === "#call" || backToCall(clicked, to)) && clicked.matches(".pill-call, .btn-yellow");
       els.push(clicked);
       name(clicked, call ? NAME_CALL : NAME_TITLE);
     }
@@ -71,6 +85,8 @@
 
   // ─── pagina che arriva ───
   addEventListener("pagereveal", function (e) {
+    var fromCache = window.mkaToCall;
+    window.mkaToCall = false;
     var vt = e.viewTransition;
     if (!vt) return;
     var here = new URL(location.href);
@@ -85,8 +101,10 @@
     // si arriva su una sezione: ci si porta subito, prima della fotografia, e
     // quello che c'è già è "rivelato" senza transizione (le .reveal partono
     // trasparenti e la fotografia le prenderebbe così)
-    if (here.hash && here.hash !== "#showreel") {
-      var sec = document.querySelector(here.hash);
+    var toCall = arrivingToCall(here, fromCache);
+    var hash = toCall ? "#call" : here.hash;
+    if (hash && hash !== "#showreel") {
+      var sec = document.querySelector(hash);
       if (sec) {
         sec.scrollIntoView({ behavior: "instant" });
         var rs = [].slice.call(sec.querySelectorAll(".reveal"));
@@ -98,8 +116,8 @@
     if (from && isProject(from) && isProjects(here)) {
       landOnRow(vt, from.searchParams.get("p"));
     } else {
-      if (here.hash === "#call") { els.push(document.querySelector("#call .cal-wrap")); name(els[0], NAME_CALL); }
-      var t = titleFor(here);
+      if (toCall) { els.push(document.querySelector("#call .cal-wrap")); name(els[0], NAME_CALL); }
+      var t = titleFor(toCall ? new URL("#call", here) : here);
       if (t) { els.push(t); name(t, NAME_TITLE); }
     }
     clearAfter(vt, els);

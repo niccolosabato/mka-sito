@@ -323,7 +323,16 @@ Provvisorio o inventato, quindi da far confermare:
 La call si prenota con Cal.com, piano gratuito (novembre 2026): un solo
 utente, prenotazioni illimitate, ma resta la scritta "Cal.com" sotto il
 calendario (per toglierla serve il piano Teams, 12 $ a utente al mese). Il
-calendario si carica solo quando la sezione si avvicina, con tema scuro e
+calendario si monta all'inizio della visita e resta carico, così chi preme
+"Prenota una call" lo trova già pronto: `preconnect` ad `app.cal.com`
+nell'`<head>`, poi il montaggio dopo il caricamento della pagina, nel primo
+momento libero del browser (prima, se il puntatore o un tocco arrivano su un
+link alla call). In prova era pronto circa 6 secondi dopo l'apertura, senza
+scorrere. Dalle altre pagine "Prenota call" non ricarica la home se è già
+nella cronologia della scheda: torna a quella voce (`js/pill.js`, Navigation
+API), che il browser tiene in memoria con il calendario già montato, e la
+home va da sola alla call. Se il browser l'ha scartata la ricarica, va alla
+call e monta subito il calendario. Tema scuro e
 colori del sito passati da `js/cal.js`. Font e struttura interna restano
 quelli di Cal.com. Se lo script non arriva resta visibile un link alla pagina
 di prenotazione. Orario a 24 ore, foto del profilo e descrizione dell'evento

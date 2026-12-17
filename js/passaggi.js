@@ -62,7 +62,7 @@
       els.push(document.querySelector(".pj-title"));
       name(els[0], NAME_PJ);
     } else if (clicked && new URL(clicked.href).href === to.href) {
-      var call = to.hash === "#call" && clicked.matches(".pill-call, .cta-top, .btn-yellow");
+      var call = to.hash === "#call" && clicked.matches(".pill-call, .btn-yellow");
       els.push(clicked);
       name(clicked, call ? NAME_CALL : NAME_TITLE);
     }

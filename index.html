@@ -35,17 +35,20 @@
 <a class="skip" href="#progetti">Salta ai progetti</a>
 <div class="grain" aria-hidden="true"></div>
 
-<!-- Testata: marchio a sinistra, invito alla call sempre a destra -->
+<!-- Testata: il marchio in alto a sinistra. Nell'apertura non c'è: compare
+     dopo lo scroll, quando la moneta del logo grande ci arriva e le lettere
+     si aprono attorno a lei (js/main.js). Tre pezzi come il logo grande -->
 <header class="top">
   <a class="brand" href="#top" aria-label="MKA, torna all'inizio">
-    <img src="logo/matrioska-creativa-crema.svg" alt="" width="1010" height="346">
+    <img class="brand-letters" src="logo/matrioska-creativa-lettere-crema.svg" alt="" width="1010" height="346">
+    <img class="brand-coin" src="logo/moneta-crema.svg" alt="" width="396" height="396">
+    <img class="brand-s" src="logo/s-davanti.png" alt="" width="1010" height="346">
   </a>
-  <!-- la moneta del logo: entrando nello showreel vola via dal logo grande ed
-       esce dallo schermo in alto, mentre marchio e invito escono ai lati (js/main.js) -->
+  <!-- la moneta del logo: entrando nello showreel vola dal logo grande al
+       posto della moneta nel marchio qui a sinistra (js/main.js) -->
   <div class="top-coin" id="topCoin" aria-hidden="true">
     <img src="logo/moneta-crema.svg" alt="" width="396" height="396">
   </div>
-  <a class="cta-top" href="#call">Prenota una call</a>
 </header>
 
 
@@ -57,7 +60,7 @@
 
     <canvas class="mosaic" id="mosaic" aria-hidden="true"></canvas>
     <noscript><img class="mosaic-nojs" src="img/estate-italiana-shoot.jpg" alt=""></noscript>
-    <!-- player Vimeo dello showreel, allineato da js/main.js alla tessera centrale -->
+    <!-- video dello showreel (js/video.js), allineato da js/main.js alla tessera centrale -->
     <div class="reel-player" id="reelPlayer" aria-hidden="true"></div>
     <!-- la moneta gira finché lo showreel non parte (CSS: sparisce con .ready sul player) -->
     <div class="loader reel-loader" aria-hidden="true"><img src="logo/moneta-crema.svg" alt="" width="396" height="396"></div>
@@ -75,6 +78,7 @@
       </h1>
       <p class="hero-line">Collettivo di multimedia production</p>
       <div class="hero-bottom">
+        <a class="btn btn-yellow" href="#call">Prenota una call</a>
         <span class="hint">Scorri per lo showreel</span>
       </div>
     </div>
@@ -86,17 +90,6 @@
     </div>
     <div class="band band-b" aria-hidden="true"></div>
 
-    <!-- area del video in modalità "Guarda": clic = play/pausa, doppio clic = schermo intero -->
-    <div class="reel-hit" id="reelHit" aria-hidden="true"></div>
-
-    <div class="reel-ui" id="reelUi">
-      <p class="reel-note" id="reelNote">Showreel 2026</p>
-      <!-- compare quando il player è pronto (js/main.js): riparte dall'inizio, con l'audio, intero -->
-      <button class="btn btn-cream" type="button" id="reelWatch" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg>Guarda lo showreel</button>
-    </div>
-
-    <!-- barra dei comandi della modalità "Guarda" (js/controls.js) -->
-    <div class="reel-vc" id="reelVc"></div>
 
   </div>
 </section>

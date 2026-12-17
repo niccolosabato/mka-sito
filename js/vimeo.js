@@ -5,17 +5,14 @@
 // muto (i browser non fanno partire l'audio senza un gesto) e in loop, senza
 // l'interfaccia di Vimeo (`controls: false`). I comandi sono quelli del sito
 // (js/controls.js), che parlano con il player attraverso la Player API. Lo
-// usano lo showreel nella tessera centrale dell'apertura e la cornice della
-// pagina di ogni progetto.
+// usa la cornice della pagina di ogni progetto. Lo showreel invece è un file
+// del sito (js/video.js), che parte prima.
 //
 // `ar` è la proporzione del video (larghezza / altezza, dall'oEmbed di Vimeo):
 // serve per dare subito alla cornice la forma giusta, prima che il player
 // sia pronto. Se il video cambia, il player la corregge da solo.
-//
-// Lo showreel vero ancora non c'è: per prova si usa il backstage di Presto.
 
 export const VIMEO = {
-  showreel: { id: "1249698383", ar: 16 / 9 },
   // slug del progetto (js/data.js) -> video
   projects: {
     "estate-italiana": { id: "1249678955", ar: 16 / 9 },
@@ -84,11 +81,11 @@ export async function mountInline(el, video, { fit = "cover" } = {}) {
   }
 }
 
-// L'iframe si dimensiona sul riquadro secondo `el.dataset.fit`, mantenendo il
+// L'iframe (o il <video> di js/video.js) si dimensiona sul riquadro secondo `el.dataset.fit`, mantenendo il
 // formato del video, e si ricalcola quando il riquadro cambia misura.
 const fits = new WeakMap();
-function sizeFrame(el, ratio) {
-  const frame = el.querySelector("iframe");
+export function sizeFrame(el, ratio) {
+  const frame = el.querySelector("iframe, video");
   if (!frame) return;
   const fit = () => {
     const W = el.clientWidth, H = el.clientHeight;
@@ -110,7 +107,7 @@ function sizeFrame(el, ratio) {
 export function setFit(el, mode) {
   if (el.dataset.fit === mode) return;
   el.dataset.fit = mode;
-  const frame = el.querySelector("iframe");
+  const frame = el.querySelector("iframe, video");
   if (frame) {
     frame.style.transition = "width .6s cubic-bezier(.22, 1, .36, 1), height .6s cubic-bezier(.22, 1, .36, 1)";
     setTimeout(() => { frame.style.transition = ""; }, 700);

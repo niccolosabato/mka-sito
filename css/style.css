@@ -55,7 +55,7 @@ button { font: inherit; color: inherit; }
 .skip { position: fixed; left: 12px; top: -60px; z-index: 100; background: var(--yellow); color: var(--black); padding: 8px 12px; border-radius: 0; }
 .skip:focus { top: 12px; }
 
-.label, .hint, .reel-note, .band, .tc {
+.label, .hint, .band, .tc {
   font-family: var(--f-mono);
   font-stretch: 80%;
   font-size: var(--fs-mono);
@@ -99,34 +99,33 @@ button { font: inherit; color: inherit; }
 }
 .top > * { pointer-events: auto; }
 .brand {
-  display: flex; align-items: center; gap: 12px; text-decoration: none;
+  position: relative; display: block; text-decoration: none;
   mix-blend-mode: difference;
 }
-/* logo esteso (MATRIOSKA CREATIVA su due righe), niente scritte in Datatype */
-.brand img { display: block; height: 40px; width: auto; }
+/* logo esteso (MATRIOSKA CREATIVA su due righe) in tre pezzi, come il logo
+   grande: lettere, moneta (stesse misure di .hero-coin) e la S davanti */
+.brand-letters { display: block; height: 40px; width: auto; }
+.brand-coin { position: absolute; left: 50.103%; top: 1.813%; width: 17.912%; height: auto; }
+.brand-s { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
+/* nell'apertura il marchio non c'è: js/main.js lo apre dalla moneta dopo lo
+   scroll (stili in linea che vincono su questi) */
+.top .brand { pointer-events: none; }
+.brand-letters, .brand-s { clip-path: circle(0% at 58.7% 26.9%); }
+.brand-coin { visibility: hidden; }
 /* nelle altre pagine c'è solo il logo esteso in alto a sinistra, che porta
    alla home: non è fisso, scorre via con la pagina */
 .brand-page { position: absolute; z-index: 60; top: 18px; left: var(--pad); display: block; }
 .brand-page img { display: block; height: 40px; width: auto; }
-.cta-top {
-  height: 34px; display: inline-flex; align-items: center; padding: 0 14px;
-  border-radius: 0; background: var(--yellow); color: var(--black);
-  font-size: var(--fs-3); text-decoration: none;
-  transition: background-color .3s;
-}
-@media (hover: hover) { .cta-top:hover { background: #BEB50E; } }
-/* Solo nella home: entrando nello showreel l'invito esce a destra (--out da
-   0 a 1, scritto da js/main.js), perché la call sta già nella pillola. Il
-   logo esteso resta. La moneta del logo grande vola via ed esce dallo
-   schermo in alto: .top-coin serve solo a quel volo (transform da
-   js/main.js). Altre pagine: niente testata, solo .brand-page */
-.cta-top { translate: calc(var(--out, 0) * (100% + var(--pad) + 24px)) 0; }
-.top.is-out .cta-top { visibility: hidden; }
+/* Solo nella home: entrando nello showreel la moneta del logo grande vola al
+   suo posto nel marchio. .top-coin serve solo a quel volo (transform da
+   js/main.js); in difference come il marchio, così posandosi non cambia.
+   Altre pagine: niente testata, solo .brand-page */
 .top-coin {
   --cw: 46px;
   position: absolute; left: calc(50% - var(--cw) / 2); top: 15px;
   width: var(--cw); height: var(--cw);
   transform-origin: 50% 50%; visibility: hidden; pointer-events: none;
+  mix-blend-mode: difference;
 }
 .top-coin.on { visibility: visible; }
 .top-coin img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 30px rgba(0,0,0,.35)); }
@@ -143,14 +142,14 @@ button { font: inherit; color: inherit; }
 .mosaic, .mosaic-nojs { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mosaic-nojs { object-fit: cover; }
 
-/* posto per il player Vimeo dello showreel, allineato da JS alla tessera centrale */
+/* posto per il video dello showreel (js/video.js), allineato da JS alla tessera centrale */
 .reel-player {
   position: absolute; left: 50%; top: 50%; width: 100%; height: 100%;
   opacity: 0; transition: opacity .8s; pointer-events: none; overflow: hidden;
   transform-origin: 50% 50%;
 }
 .reel-player.ready { opacity: 1; }
-.reel-player iframe { position: absolute; left: 50%; top: 50%; width: 177.78vh; height: 56.25vw; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%); border: 0; }
+.reel-player :is(iframe, video) { display: block; object-fit: cover; position: absolute; left: 50%; top: 50%; width: 177.78vh; height: 56.25vw; min-width: 100%; min-height: 100%; transform: translate(-50%, -50%); border: 0; }
 
 .hero-shade {
   position: absolute; inset: 0; pointer-events: none;
@@ -217,51 +216,6 @@ button { font: inherit; color: inherit; }
 .band-t { top: 0; background: linear-gradient(rgba(0,0,0,.6), transparent); }
 .band-b { bottom: 0; height: calc(var(--ui, 0px) + 220px); background: linear-gradient(transparent, rgba(0,0,0,.6)); }
 
-.reel-ui {
-  position: absolute; z-index: 5; left: var(--pad);
-  bottom: calc(var(--ui, 0px) + 100px);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
-  opacity: 0; transform: translateY(12px);
-  transition: opacity .6s var(--ease), transform .6s var(--ease);
-  pointer-events: none;
-}
-.reel-ui.on { opacity: 1; transform: none; pointer-events: auto; }
-.reel-note { margin: 0; }
-.reel-ui .btn svg { width: 13px; height: 13px; flex: none; }
-.reel-ui [hidden] { display: none; }
-
-/* modalità "Guarda" (js/main.js): lo showreel riparte con l'audio, intero, con
-   la barra dei comandi. Via velature, scritta e bottone */
-.reel-hit { position: absolute; inset: 0; z-index: 4; display: none; }
-.hero-stage.is-watch .reel-hit { display: block; }
-/* fasce nere attorno al video intero: sotto c'è il canvas con i fermi immagine */
-.hero-stage.is-watch .reel-player { background: #000; }
-.hero-stage.is-watch .band, .hero-stage.is-watch .reel-ui { opacity: 0; pointer-events: none; transition: opacity .4s; }
-.reel-vc {
-  position: absolute; z-index: 6; left: var(--pad); right: var(--pad);
-  bottom: calc(var(--ui, 0px) + 100px);
-  opacity: 0; transform: translateY(12px); pointer-events: none;
-  transition: opacity .5s var(--ease), transform .5s var(--ease);
-}
-/* sfumatura sotto la barra, per leggerla anche sui fotogrammi chiari */
-.reel-vc::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); top: -70px; bottom: -110px;
-  background: linear-gradient(transparent, rgba(0,0,0,.65));
-}
-.hero-stage.is-watch .reel-vc { opacity: 1; transform: none; pointer-events: auto; }
-.hero-stage.is-watch .reel-vc.vc-off { opacity: 0; pointer-events: none; }
-.hero-stage.vc-idle .reel-hit { cursor: none; }
-/* in verticale il video intero è una striscia al centro: la barra gli sta subito sotto */
-@media (orientation: portrait) {
-  .reel-vc { bottom: auto; top: calc(50% + 100vw / var(--ar, 1.7778) / 2 + 14px); }
-  .reel-vc::before { display: none; }
-}
-/* a schermo intero (lo stage): niente logo né velature, la barra in fondo */
-.hero-stage:fullscreen .reel-vc { top: auto; bottom: 20px; }
-.hero-stage:-webkit-full-screen .reel-vc { top: auto; bottom: 20px; }
-.hero-stage:fullscreen .hero-front { display: none; }
-.hero-stage:-webkit-full-screen .hero-front { display: none; }
 
 /* ═══ BARRA DEI COMANDI DEI VIDEO (js/controls.js) ═══
    Timeline a tacche con la testina gialla, poi play, tempo, audio, schermo intero.
@@ -580,7 +534,7 @@ button { font: inherit; color: inherit; }
   .svc-inner { padding-left: clamp(22px, 2.6vw, 40px); }
   .sec-head { grid-template-columns: 1fr; gap: 20px; }
   .link-all { justify-self: start; }
-  .brand img, .brand-page img { height: 32px; }
+  .brand-letters, .brand-page img { height: 32px; }
   .top-coin { --cw: 38px; top: 15px; }
 }
 
@@ -643,6 +597,6 @@ button { font: inherit; color: inherit; }
 /* e di nuovo mentre carica dopo un salto nella timeline o un blocco
    (.vc-loading, js/controls.js): entra veloce, così si capisce che il clic
    è arrivato */
-.pj-player.vc-loading .loader, body.nav-on .hero-stage.vc-loading .reel-loader { opacity: 1; transition-duration: .2s; }
+.pj-player.vc-loading .loader { opacity: 1; transition-duration: .2s; }
 @media (prefers-reduced-motion: reduce) { .loader img { animation: none; } }
 @media (max-width: 860px) { .loader { width: 44px; height: 44px; margin: -22px 0 0 -22px; } }

@@ -18,7 +18,8 @@ moduli JavaScript non partono aprendo il file direttamente.
    proporzioni dello schermo ridotti al 34% (su telefono in verticale sempre
    tre file a tutta altezza di riquadri 4:3): le file sono sfalsate di mezzo
    riquadro e scorrono piano di lato. Al centro il logo "moneta con acronimo
-   esteso" e in basso l'invito a scorrere.
+   esteso", in basso "Prenota una call" e sotto l'invito a scorrere. In
+   alto a sinistra non c'è niente: il marchio compare dopo lo scroll.
 2. **Roulette e showreel** (variante del branch `roulette`). Appena si
    comincia a scorrere parte un'animazione a tempo, poco più di un secondo,
    che non segue più lo scroll 1 a 1 (`ROLL_T` e `OPEN_T` in `js/main.js`:
@@ -28,6 +29,8 @@ moduli JavaScript non partono aprendo il file direttamente.
    showreel al centro. Le altre tessere si spengono e lo showreel si apre
    dalla sua tessera fino a tutto schermo. A quel punto compaiono le velature
    con il timecode e dal basso si apre la **pillola di navigazione**.
+   Intanto la moneta del logo grande vola in alto a sinistra e lì le lettere
+   del marchio si aprono attorno a lei, come nell'intro.
    Anche scorrendo veloce la pagina si ferma sullo showreel finché
    l'animazione non è finita (la fermata parte solo da un gesto in cima, non
    da link e pillola). Tornando in cima l'animazione si riavvolge e tutto
@@ -138,7 +141,8 @@ come nel campionario).
 **Loghi.** Estratti dal PDF in vettoriale con `pdftocairo -svg` (pagina 2 per
 il logo esteso, pagina 5 per la moneta), ripuliti e ritagliati. In `logo/` ci
 sono due versioni: quella con `currentColor` da usare inline e quella color
-crema per i tag `<img>`. Nella home il logo esteso è montato in tre pezzi, sempre (anche a riposo):
+crema per i tag `<img>`. Nella home il logo esteso è montato in tre pezzi, sempre (anche a riposo),
+sia al centro sia nel marchio in alto a sinistra (`.brand`):
 `matrioska-creativa-lettere*.svg` (le lettere senza la moneta), sopra il
 pittogramma intero `moneta-crema.svg` e sopra ancora `s-davanti.png`, la S
 senza l'attacco in basso a sinistra (lì nel logo originale la moneta sta
@@ -183,10 +187,55 @@ js/intro.js       intro della moneta che cade e torna nel logo
 js/mosaic.js      il mosaico su canvas e i fermi immagine dello showreel
 js/data.js        progetti e blocchi dei servizi: si cambia il contenuto solo qui
 js/vimeo.js       ID e proporzioni dei video, player Vimeo con ripiego
+js/video.js       showreel servito dal sito (<video>), con l'interfaccia del player Vimeo
+video/            lo showreel compresso in tre versioni e il suo poster
 js/controls.js    barra dei comandi dei video (showreel e pagina del progetto)
 img/              copertine dei post Instagram di @mka.collective
 logo/             loghi SVG estratti da branding.pdf
 ```
+
+## Showreel
+
+Lo showreel (37 secondi, muto, in loop) non passa da Vimeo: è un `<video>`
+servito dal sito (`js/video.js`). L'iframe di Vimeo, prima del primo
+fotogramma, carica script, pagina del player, configurazione e stream, e ci
+metteva 1,5-3 secondi. Il file nostro invece si scarica mentre si guarda il
+mosaico e parte appena la roulette si ferma (in prova, dopo 3 secondi dal
+caricamento ne erano già scaricati 18). `mountNative()` ha gli stessi metodi
+ed eventi del player Vimeo, quindi si potrebbe ricollegare alla barra di
+`js/controls.js` se tornasse una modalità di visione.
+
+Le versioni in `video/`, ricavate dal master `../SHOWREEL_sito.mov`
+(1080p, 24 fps, 86 MB, fuori dal repo). Il browser prende la prima che sa
+riprodurre, nell'ordine:
+
+| File | Per chi | Peso | VMAF |
+|---|---|---|---|
+| `reel-720.mp4` (H.264) | schermi fino a 700px | 6,8 MB | 87 |
+| `reel-1080-av1.mp4` (AV1) | browser che decodificano AV1 | 6,3 MB | 92 |
+| `reel-1080.mp4` (H.264) | tutti gli altri (Safari senza AV1) | 11,4 MB | 90 |
+| `reel-poster.jpg` | primo fotogramma, se l'autoplay è bloccato | 85 KB | |
+
+Il master ha molta grana da pellicola, che pesa: le compressioni la
+ammorbidiscono un po'. Per rifarle con un reel nuovo:
+
+```sh
+M=../SHOWREEL_sito.mov
+ffmpeg -i $M -map 0:v:0 -an -c:v libsvtav1 -preset 4 -crf 30 -g 48 -pix_fmt yuv420p -svtav1-params tune=0 -movflags +faststart video/reel-1080-av1.mp4
+ffmpeg -i $M -map 0:v:0 -an -c:v libx264 -preset slower -tune film -crf 26 -profile:v high -pix_fmt yuv420p -g 48 -movflags +faststart video/reel-1080.mp4
+ffmpeg -i $M -map 0:v:0 -an -vf scale=-2:720:flags=lanczos -c:v libx264 -preset slow -crf 24 -profile:v high -pix_fmt yuv420p -g 48 -movflags +faststart video/reel-720.mp4
+ffmpeg -i $M -frames:v 1 -q:v 3 video/reel-poster.jpg
+```
+
+`-an` toglie la traccia audio del master (PCM, il reel è muto),
+`+faststart` mette l'indice in testa al file, così il video parte prima di
+finire lo scaricamento. Se cambia la proporzione, va aggiornato `ar` in
+`REEL`.
+
+Sull'hosting definitivo: il server deve rispondere alle richieste
+`Range` (Safari le pretende per i video; Apache, Nginx, Netlify e Cloudflare
+lo fanno di serie), mandare un `Cache-Control` lungo per `video/` e non
+comprimere in gzip gli MP4. Con molto traffico conviene una CDN davanti.
 
 ## Vimeo
 
@@ -215,12 +264,10 @@ A schermo intero la barra sta sopra il video e sparisce dopo 2,6 secondi di
 mouse fermo. Sull'iPhone, dove lo schermo intero degli elementi non esiste,
 si usa quello nativo del video.
 
-- **showreel** (per ora il backstage di Presto, in attesa del reel vero): di
-  sfondo gira muto nella tessera centrale dell'apertura e riempie lo schermo
-  tagliando i bordi. "Guarda lo showreel" lo fa ripartire dall'inizio con
-  l'audio, intero, su fondo nero, con la barra dei comandi e "Chiudi". Esc,
-  "Chiudi" o scorrere via (quando lo showreel è uscito per metà) tornano
-  allo sfondo muto. Lo sfondo gira solo a cornice aperta: risalendo al logo
+- **showreel** (file del sito, vedi sotto): gira muto e in loop nella
+  tessera centrale dell'apertura e riempie lo schermo tagliando i bordi. Non
+  ha comandi né scritte: "Guarda lo showreel" e "Showreel 2026" sono stati
+  tolti il 17/12/2026 su richiesta di Niccolò. Lo sfondo gira solo a cornice aperta: risalendo al logo
   o scendendo ai progetti va in pausa e riparte tornando;
 - **pagina del progetto**: la cornice ha la forma del video (`ar` in
   `js/vimeo.js`, letta dall'oEmbed di Vimeo), così il video la riempie senza

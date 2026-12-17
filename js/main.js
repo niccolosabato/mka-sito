@@ -1,8 +1,7 @@
 // MKA, prototipo. Un solo giro di requestAnimationFrame legge lo scroll nativo
 // e muove l'apertura: niente scroll-jacking, tutto reversibile.
 import { PROJECTS, SERVICES } from "./data.js";
-import { VIMEO, mountInline, setFit } from "./vimeo.js";
-import { createControls } from "./controls.js";
+import { REEL, mountNative } from "./video.js";
 import { createMosaic, PH } from "./mosaic.js";
 import { playIntro } from "./intro.js";
 import { initCal } from "./cal.js";
@@ -77,10 +76,8 @@ playIntro();
 const hero = $(".hero");
 const stage = $(".hero-stage");
 const front = $("#heroFront");
-const reelUi = $("#reelUi");
 const reelPlayer = $("#reelPlayer");
 const pill = $("#pill");
-const topBar = $(".top");
 const topCoin = $("#topCoin");
 const heroCoin = $("#heroCoin");
 
@@ -142,11 +139,11 @@ function update(now = performance.now()) {
   }
   mosaic.set(v);
 
-  // il player Vimeo, quando ci sarà, segue il rettangolo dello showreel
+  // il video dello showreel segue il rettangolo della tessera centrale
   // (prima che la roulette si fermi resta nascosto)
   const rr = mosaic.reel;
   reelPlayer.style.transform = "translate(-50%, -50%)";
-  reelPlayer.style.clipPath = watchMode ? "none" : v < PH.ROLL ? "inset(50%)"
+  reelPlayer.style.clipPath = v < PH.ROLL ? "inset(50%)"
     : `inset(${rr.y}px ${rr.W - rr.x - rr.w}px ${rr.H - rr.y - rr.h}px ${rr.x}px round ${rr.r}px)`;
 
   // sottotitolo e invito spariscono appena la roulette parte, il logo lo
@@ -160,9 +157,8 @@ function update(now = performance.now()) {
   front.style.visibility = f >= 1 && c >= 1 ? "hidden" : "visible";
   stage.style.setProperty("--shade", (1 - clamp((v - 0.28) / 0.12)).toFixed(3));
 
-  // velature da cinema e comandi del reel a cornice aperta
+  // velature da cinema a cornice aperta
   stage.style.setProperty("--bk", clamp((v - (UI_P - 0.04)) / 0.1).toFixed(3));
-  reelUi.classList.toggle("on", v > UI_P + 0.02 && p < 0.999);
 
   // la pillola si apre solo da qui in poi, e si richiude risalendo
   const on = v >= UI_P - 0.02;
@@ -174,29 +170,34 @@ function update(now = performance.now()) {
   }
 }
 
-/* ═══ testata: la moneta vola via, l'invito esce, il logo esteso resta ═══ */
+/* ═══ testata: la moneta vola dal logo grande al marchio, che si apre ═══ */
 // È l'arrivo dell'intro (js/intro.js) al contrario: le lettere si richiudono
 // a cerchio dentro la moneta, poi la moneta parte in arco, fa un giro su se
 // stessa (larghezza schiacciata con |cos|, niente rotateY) e rimpicciolendosi
-// esce dallo schermo in alto (Niccolò non la voleva ferma nella testata,
-// 11/12/2026). "Prenota una call" intanto esce a destra, perché la call sta
-// nella pillola; il logo esteso in alto a sinistra resta.
+// va al posto della moneta nel marchio in alto a sinistra; lì le lettere si
+// aprono attorno a lei. Nell'apertura il marchio non c'è e "Prenota una
+// call" sta in basso sopra "Scorri" (richieste di Niccolò, 17/12/2026).
 // c va da 0 a 1 in COIN_T secondi appena si scorre e torna a 0 tornando in
-// cima: tutto si riavvolge e la moneta rientra dall'alto fino alla O.
+// cima: tutto si riavvolge, il marchio si richiude e la moneta torna nella O.
 // Nel logo grande la moneta vera (#heroCoin) si nasconde e al suo posto vola
 // #topCoin, spostata con un transform che parte esattamente sopra di lei.
-const COIN_T = 1.2;
-const LETTERS = [0, 0.5];    // le lettere si chiudono
-const TRAVEL = [0.3, 1];     // la moneta vola
+const COIN_T = 1.6;
+// moneta dentro il marchio (.brand-coin), in frazioni delle lettere: è lo
+// stesso posto di .hero-coin nel logo grande
+// (left 50,103%, top 1,813%, larga 17,912% di 1010 = 180,9 su 346 di altezza)
+const BRAND_COIN = { x: 0.50103 + 0.17912 / 2, y: 0.01813 + (0.17912 * 1010 / 346) / 2, w: 0.17912 };
+const brand = $(".top .brand");
+const brandImg = $(".brand-letters");
+const brandCoin = $(".brand-coin");
+const brandEls = [brandImg, $(".brand-s")];
+const LETTERS = [0, 0.37];     // le lettere del logo grande si chiudono
+const TRAVEL = [0.22, 0.75];   // la moneta vola
+const OPEN = [0.75, 1];        // le lettere del marchio si aprono attorno a lei
 let c = 0, coinT = -1;
 const letterEls = [$(".hero-letters"), $(".hero-s")];
 function header(c) {
   if (c === coinT) return;
   coinT = c;
-  const o = inOut(c);
-  topBar.style.setProperty("--out", o.toFixed(4));
-  topBar.classList.toggle("is-out", o >= 1);
-
   // lettere: il keyframe dell'intro rovesciato (raggio 90% → 20% → 0, la
   // trasparenza solo nell'ultimo tratto), centrato sulla moneta
   const q = inOut(seg(c, LETTERS));
@@ -207,25 +208,38 @@ function header(c) {
     el.style.opacity = q < 0.7 ? "1" : (1 - (q - 0.7) / 0.3).toFixed(3);
   });
 
+  // marchio: posata la moneta, le lettere si aprono da lei come nell'intro
+  // (raggio 0 → 20% → 90%, la trasparenza solo nel primo tratto)
+  const ob = inOut(seg(c, OPEN));
+  brandEls.forEach((el) => {
+    const r = ob < 0.3 ? 20 * (ob / 0.3) : 20 + 70 * ((ob - 0.3) / 0.7);
+    el.style.clipPath = ob >= 1 ? "none" : `circle(${r.toFixed(2)}% at 58.7% 26.9%)`;
+    el.style.opacity = ob < 0.3 ? (ob / 0.3).toFixed(3) : "1";
+  });
+  brand.style.pointerEvents = ob >= 1 ? "auto" : "";
+
   const e = inOut(seg(c, TRAVEL));
   heroCoin.style.visibility = e > 0 ? "hidden" : "";
+  brandCoin.style.visibility = e >= 1 ? "visible" : "";
   topCoin.classList.toggle("on", e > 0 && e < 1);
   if (e <= 0 || e >= 1) { topCoin.style.transform = ""; return; }
 
-  // dal posto nel logo (A) a un punto sopra lo schermo (B), lungo un arco: il
-  // punto di controllo sta di lato, come nell'intro, così la moneta curva
-  // invece di salire dritta. Le coordinate sono relative a #topCoin, al centro
-  // in alto nella testata
+  // dal posto nel logo grande (A) al posto della moneta nel marchio in alto
+  // a sinistra (B), lungo un arco: il punto di controllo sta sopra A e verso
+  // B, così la moneta prima sale e poi piega verso il logo. Le coordinate
+  // sono relative a #topCoin (al centro in alto nella testata); la moneta
+  // arriva grande quanto .brand-coin, che compare al suo posto
   const a = heroCoin.getBoundingClientRect();
+  const b = brandImg.getBoundingClientRect();
   const bw = topCoin.offsetWidth;
-  const ax = a.left + a.width / 2 - (topCoin.offsetLeft + bw / 2);
-  const ay = a.top + a.height / 2 - (topCoin.offsetTop + bw / 2);
-  const by = -(topCoin.offsetTop + bw * 1.5);
-  const kx = ax * 0.45 + Math.min(innerWidth * 0.12, 160);
-  const ky = ay * 0.45;
+  const ox = topCoin.offsetLeft + bw / 2, oy = topCoin.offsetTop + bw / 2;
+  const ax = a.left + a.width / 2 - ox, ay = a.top + a.height / 2 - oy;
+  const bx = b.left + b.width * BRAND_COIN.x - ox, by = b.top + b.height * BRAND_COIN.y - oy;
+  const kx = ax + (bx - ax) * 0.25, ky = ay + (by - ay) * 0.9;
   const k1 = (1 - e) * (1 - e), k2 = 2 * (1 - e) * e, k3 = e * e;
-  const x = k1 * ax + k2 * kx, y = k1 * ay + k2 * ky + k3 * by;
-  const s = a.width / bw + (1 - a.width / bw) * e;
+  const x = k1 * ax + k2 * kx + k3 * bx, y = k1 * ay + k2 * ky + k3 * by;
+  const sb = (b.width * BRAND_COIN.w) / bw;
+  const s = a.width / bw + (sb - a.width / bw) * e;
   const sx = Math.max(0.06, Math.abs(Math.cos(e * 2 * Math.PI)));
   topCoin.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(s * sx).toFixed(4)}, ${s.toFixed(4)})`;
 }
@@ -286,63 +300,20 @@ function loop(now) {
 addEventListener("scroll", () => { if (!heroVisible) update(performance.now()); }, { passive: true });
 requestAnimationFrame(loop);
 
-// Showreel integrato. Di sfondo parte da solo, muto, in loop e taglia i bordi
-// per riempire lo schermo. "Guarda lo showreel" lo fa ripartire dall'inizio con
-// l'audio, intero ("contain"), con la barra dei comandi di js/controls.js;
-// "Chiudi", Esc o uscire dall'apertura tornano allo sfondo muto.
-// Fuori dall'apertura si ferma e rientrando riparte, a meno che non l'abbia
-// messo in pausa chi guarda.
-let reel = null, watchMode = false;
-const watchBtn = $("#reelWatch");
-const isFs = () => (document.fullscreenElement || document.webkitFullscreenElement) === stage;
-stage.style.setProperty("--ar", VIMEO.showreel.ar.toFixed(4));
-const vc = createControls($("#reelVc"), {
-  fsTarget: stage,
-  hit: $("#reelHit"),
-  autoHide: () => watchMode,
-  shortcuts: () => watchMode,
-  onClose: () => exitWatch(),
-});
-function enterWatch() {
-  if (!reel || watchMode) return;
-  watchMode = true;
-  stage.classList.add("is-watch");
-  setFit(reelPlayer, "contain");
-  vc.watch();
-  vc.wake();
-}
-function exitWatch() {
-  if (!watchMode) return;
-  watchMode = false;
-  stage.classList.remove("is-watch");
-  if (isFs()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
-  setFit(reelPlayer, "cover");
-  vc.preview();
-  if (vc.userPaused) vc.play();
-  syncReel();
-}
-watchBtn.addEventListener("click", enterWatch);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && watchMode && !isFs()) exitWatch(); });
-
-mountInline(reelPlayer, VIMEO.showreel).then((player) => {
+// Showreel (js/video.js, file del sito): parte da solo, muto, in loop e
+// taglia i bordi per riempire lo schermo. Gira solo a cornice aperta e
+// finché l'apertura si vede: risalendo al logo o scendendo ai progetti si
+// ferma, e tornando riparte.
+let reel = null, reelOn = null;
+const reelWanted = () => heroVisible && v >= PH.ROLL;
+mountNative(reelPlayer, REEL).then((player) => {
   if (!player) return;
   reel = player;
-  // l'autoplay di Vimeo può ripartire dopo una pausa chiesta troppo presto
+  // l'autoplay può ripartire dopo una pausa chiesta troppo presto
   player.on("play", () => { if (!reelWanted()) player.pause().catch(() => {}); });
-  vc.attach(player);
-  watchBtn.hidden = false;
   syncReel();
 });
-// gira solo a cornice aperta e finché l'apertura si vede (o a schermo intero):
-// risalendo al logo o scendendo ai progetti si ferma, e la visione con l'audio finisce
-let reelOn = null;
-const reelShown = () => isFs() || (heroVisible && v >= PH.ROLL);
-const reelWanted = () => !vc.userPaused && reelShown();
-// la visione finisce anche quando lo showreel è uscito per metà dallo schermo:
-// heroVisible resta vero finché se ne vede un pixel, e l'audio suonerebbe sopra i progetti
-const reelGone = () => hero.getBoundingClientRect().bottom < innerHeight * 0.5;
 function syncReel() {
-  if (watchMode && !isFs() && (!heroVisible || v < UI_P || reelGone())) exitWatch();
   const want = reelWanted();
   if (!reel || want === reelOn) return;
   reelOn = want;
